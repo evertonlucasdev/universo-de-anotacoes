@@ -503,6 +503,11 @@ body.em-transicao .cartao-planeta {
 	transform: scale(var(--escala-inversa, 1));	/* Escala inversa à do mapa (o JS escreve a variável no <svg>) */
 }
 
+/* Cartão dentro do SVG sem fade de entrada: quando o navegador tira um planeta do desenho e o recoloca (acontece toda vez que ele passa para a frente ou para trás da estrela), uma animação de entrada recomeçaria e o cartão sumiria e voltaria, piscando; a tela do Sistema já aparece suavemente pela camada dos cartões */
+.cartao-planeta .cartao {
+	animation: none;					/* Sem fade de entrada */
+}
+
 /* Nome: a linha principal do cartão */
 .cartao-nome {
 	display: block;						/* Uma linha própria */
