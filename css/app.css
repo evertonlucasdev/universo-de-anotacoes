@@ -1,0 +1,557 @@
+/* Estilos da página única: Universo, Galáxia e Sistema (as três telas ficam uma sobre a outra no mesmo palco) */
+
+/* ---------- Base da página ---------- */
+/* Elementos com o atributo hidden somem de verdade, mesmo que outra regra defina "display" */
+[hidden] {
+	display: none !important;			/* Escondido sempre vence */
+}
+
+/* Página inteira: sem margem, sem rolagem e com o palco centralizado */
+body {
+	margin: 0;							/* Tira a margem padrão (a faixa branca) */
+	height: 100vh;						/* Ocupa exatamente a altura da janela */
+	overflow: hidden;					/* Sem barras de rolagem */
+	display: grid;						/* Ativa o grid layout */
+	place-items: center;				/* Centraliza o palco na janela */
+	background: radial-gradient(ellipse at center, #0b1030 0%, #05060f 70%);	/* Fundo do espaço: azul bem escuro no meio e quase preto nas bordas (aparece por trás dos canvas) */
+	color: #fff;						/* Texto branco */
+	font-family: system-ui, sans-serif;	/* Fonte padrão do sistema */
+}
+
+/* ---------- Fundos (canvas da janela inteira) ---------- */
+/* Fundo do Universo, estrelas da galáxia, estrelas do sistema e poeira do zoom: todos cobrem a janela inteira */
+#fundo-universo,
+#estrelas,
+#fundo-sistema,
+#nevoa,
+#poeira {
+	position: fixed;					/* Fixos na janela */
+	inset: 0;							/* Cobrem a janela toda */
+	width: 100%;						/* Largura total da janela */
+	height: 100%;						/* Altura total da janela */
+}
+
+/* Fundo do Universo e estrelas da galáxia e do sistema ficam atrás de tudo */
+#fundo-universo,
+#estrelas,
+#fundo-sistema {
+	z-index: -1;						/* Atrás de tudo */
+}
+
+/* Poeira do zoom: fica por cima do palco e dos textos, mas não atrapalha o mouse */
+#nevoa,
+#poeira {
+	z-index: 2;							/* Acima do palco e dos textos, abaixo dos botões */
+	pointer-events: none;				/* Cliques atravessam a poeira */
+}
+
+/* ---------- Painéis e textos de vidro ---------- */
+/* Vidro colorless (estilo Apple): branco translúcido, borda sutil e desfoque leve */
+.vidro {
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05));	/* Branco translúcido, sem cor */
+	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
+	border-radius: 16px;				/* Cantos arredondados */
+	-webkit-backdrop-filter: blur(2px);	/* Desfoque do fundo (Safari) */
+	backdrop-filter: blur(2px);			/* Desfoque do fundo */
+	box-shadow:
+		inset 1px 1px 0 rgb(255 255 255 / 0.5),
+		inset -1px -1px 0 rgb(255 255 255 / 0.5),
+		0 12px 40px rgb(0 0 0 / 0.35);
+}
+
+/* Textos fixos de cada tela (título e aviso): uma camada que cobre a janela e não atrapalha o mouse */
+.textos {
+	position: fixed;					/* Fixa na janela */
+	inset: 0;							/* Cobre a janela toda */
+	z-index: 1;							/* Fica acima do palco */
+	pointer-events: none;				/* Cliques atravessam a camada */
+}
+
+/* Título no canto superior esquerdo */
+.titulo {
+	position: absolute;					/* Posicionado dentro da camada de textos */
+	top: 24px;							/* Distância do topo */
+	left: 32px;							/* Distância da borda esquerda */
+	margin: 0;							/* Tira a margem padrão do título */
+	max-width: calc(100% - 600px);		/* Deixa espaço para os botões do canto direito (até quatro): nomes longos não passam por cima deles */
+	overflow: hidden;					/* O que passa do espaço é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Título numa linha só */
+	text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);	/* Sombra para o texto ficar legível sobre o fundo */
+}
+
+/* Aviso (sem galáxias, sem posição...): caixinha de vidro no canto inferior esquerdo */
+.aviso {
+	position: absolute;					/* Posicionado dentro da camada de textos */
+	left: 32px;							/* Distância da borda esquerda */
+	bottom: 24px;						/* Distância da borda de baixo */
+	margin: 0;							/* Tira a margem padrão do parágrafo */
+	padding: 8px 12px;					/* Espaço interno do aviso */
+	max-width: 320px;					/* Largura máxima, para o texto quebrar em linhas */
+	font-size: 14px;					/* Tamanho do texto */
+}
+
+/* ---------- Botões do canto superior direito ---------- */
+/* Grupo de botões: fica fixo no canto, em linha, acima de tudo (a poeira do zoom passa por baixo deles) */
+#acoes {
+	position: fixed;					/* Fixo na janela */
+	top: 24px;							/* Distância do topo */
+	right: 24px;						/* Distância da borda direita */
+	z-index: 3;							/* Acima de tudo, inclusive da poeira do zoom */
+	display: flex;						/* Botões lado a lado */
+	align-items: center;				/* Alinha os botões na vertical */
+	flex-wrap: wrap;					/* Se não couberem numa linha, os botões descem para a próxima (em vez de sair da janela) */
+	justify-content: flex-end;			/* Encosta os botões na direita */
+	max-width: calc(100% - 48px);		/* Nunca passa da largura da janela (24px de folga de cada lado) */
+	gap: 10px;							/* Espaço entre os botões */
+}
+
+/* Cada botão: vidro com texto branco, sem sublinhado e com mãozinha */
+.botao {
+	padding: 10px 18px;					/* Espaço interno do botão */
+	color: #fff;						/* Texto branco (em vez do azul padrão de link) */
+	text-decoration: none;				/* Sem sublinhado */
+	font-family: inherit;				/* Usa a mesma fonte da página (o <button> usa outra por padrão) */
+	font-size: 15px;					/* Tamanho do texto */
+	line-height: normal;				/* Altura de linha igual à dos links, para os botões ficarem do mesmo tamanho */
+	white-space: nowrap;				/* O texto do botão fica numa linha só (quem quebra é o grupo de botões) */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Botão um pouco mais claro ao passar o mouse ou focar com o teclado */
+.botao:hover,
+.botao:focus-visible {
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.1));	/* Vidro mais claro */
+}
+
+/* Botão de animações ligadas: vidro mais claro e borda mais forte, para dar para ver que está ativo */
+#botao-animacoes[aria-pressed="true"] {
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.14));	/* Vidro mais claro, parecido com o hover */
+	border-color: rgb(255 255 255 / 0.4);	/* Borda mais forte */
+}
+
+/* ---------- Telas estreitas (celular, tablet em pé) ---------- */
+/* Abaixo de 1100px não sobra espaço para título e botões lado a lado: os botões ficam em cima (ocupando a largura toda) e o título desce para baixo deles */
+@media (max-width: 1099px) {
+	#acoes {
+		top: 16px;						/* Mais perto do topo */
+		right: 16px;					/* Menos folga na direita */
+		left: 16px;						/* E também na esquerda: o grupo usa a largura toda */
+		max-width: none;				/* Sem limite (já está preso nos dois lados) */
+		gap: 8px;						/* Menos espaço entre os botões */
+	}
+	.botao {
+		padding: 8px 14px;				/* Botões um pouco menores */
+		font-size: 14px;				/* Texto um pouco menor */
+	}
+	.titulo {
+		top: calc(var(--acoes-fundo, 112px) + 12px);	/* Logo abaixo dos botões (a altura deles é medida pelo navegacao.js) */
+		left: 20px;						/* Menos folga na esquerda */
+		max-width: calc(100% - 40px);	/* Usa a largura toda, menos a folga dos dois lados */
+		font-size: 28px;				/* Título um pouco menor */
+	}
+	.aviso {
+		left: 20px;						/* Menos folga na esquerda */
+		bottom: 16px;					/* Mais perto da borda de baixo */
+		max-width: calc(100% - 40px);	/* Nunca passa da largura da janela */
+	}
+}
+
+/* Em telas de toque (dedo), os botões ganham altura mínima de 44px, o tamanho confortável para tocar */
+@media (pointer: coarse) {
+	#acoes .botao {
+		display: flex;					/* Permite centralizar o texto na altura nova */
+		align-items: center;			/* Texto no meio do botão */
+		min-height: 44px;				/* Altura mínima para o toque */
+	}
+}
+
+/* ---------- Palco e telas ---------- */
+/* Palco: caixa 16:10 que sempre cabe inteira na janela */
+#palco {
+	position: relative;					/* Referência para as telas, que ficam dentro dele */
+	width: min(100vw, 160vh);			/* Largura: a maior que cabe sem passar da altura (16:10) */
+	aspect-ratio: 16 / 10;				/* Proporção 16:10 */
+}
+
+/* Durante o zoom o palco não recebe cliques (ninguém clica numa galáxia no meio da animação) */
+body.em-transicao #palco {
+	pointer-events: none;				/* Cliques atravessam o palco */
+}
+
+/* ---------- Celular em pé: palco maior que a tela, arrastável de lado ---------- */
+/* Num celular em pé (tela de toque, estreita e mais alta que larga) o palco 16:10 ficaria minúsculo (menos de um terço da tela) e os cartões se sobreporiam. Aqui o palco ganha a altura da tela inteira, o que o deixa bem mais largo que a janela, e quem rola de lado (arrastando com o dedo) é o próprio body, não a página: assim o navegador do celular não "encolhe" a página para caber o palco inteiro. O navegacao.js começa com o palco centralizado */
+@media (max-width: 600px) and (orientation: portrait) and (pointer: coarse) {
+	html {
+		overflow: hidden;				/* A página em si nunca rola nem encolhe; com isso o "overflow" do body deixa de valer para a janela e passa a valer só para o próprio body */
+	}
+	body {
+		height: 100dvh;					/* Altura visível de verdade (sem a faixa da barra de endereço do celular); onde não existe "dvh", vale o 100vh da regra geral */
+		overflow-x: auto;				/* O body rola de lado... */
+		overflow-y: hidden;				/* ...mas nunca para cima ou para baixo */
+		justify-items: start;			/* Palco encostado na esquerda: centralizado, a parte da esquerda ficaria fora do alcance da rolagem */
+		scrollbar-width: none;			/* Sem barra de rolagem (Firefox) */
+	}
+	body::-webkit-scrollbar {
+		display: none;					/* Sem barra de rolagem (Chrome e Safari) */
+	}
+	#palco {
+		width: 160vh;					/* Largura de um palco 16:10 que tem a altura da tela (reserva para navegadores sem "dvh") */
+		width: 160dvh;					/* O mesmo, com a altura visível de verdade */
+		flex: none;						/* Nunca encolhe para caber na janela */
+	}
+	body.em-transicao {
+		overflow: hidden;				/* Durante o zoom ninguém arrasta o palco de lado */
+	}
+}
+
+/* Enquanto o endereço pede uma galáxia ou um sistema e o navegacao.js ainda não escolheu a tela, tudo fica escondido (o fundo escuro do body continua à mostra); isso evita um lampejo do Universo */
+html.carregando body > * {
+	visibility: hidden;					/* Invisível, mas já ocupando seu lugar (nada muda de posição quando aparecer) */
+}
+
+/* Cada tela ocupa o palco todo; a origem das transformações é o canto superior esquerdo (as contas do zoom partem dele) */
+.cena {
+	position: absolute;					/* Uma tela sobre a outra */
+	inset: 0;							/* Cobre o palco todo */
+	transform-origin: 0 0;				/* Origem do zoom: canto superior esquerdo */
+}
+
+/* Mapa do Universo: ocupa a tela toda e deixa o nome das galáxias passar da borda, se for preciso */
+#universo {
+	display: block;						/* Tira o espaço extra que o SVG tem por padrão */
+	width: 100%;						/* Largura total da tela */
+	height: 100%;						/* Altura total da tela */
+	overflow: visible;					/* Nada é cortado na borda do mapa */
+}
+
+/* Galáxia grande (canvas), mapa dos sistemas (SVG) e mapa do sistema solar (SVG): ocupam a tela deles; na galáxia, o canvas e o SVG ficam um sobre o outro */
+#galaxia-grande,
+#mapa,
+#mapa-sistema {
+	position: absolute;					/* Cada um se encaixa na tela, sem empurrar o outro */
+	inset: 0;							/* Cobre a tela toda */
+	display: block;						/* Remove o espaço extra que um elemento "em linha" deixaria embaixo */
+	width: 100%;						/* Ocupa toda a largura da tela */
+	height: 100%;						/* Ocupa toda a altura da tela */
+}
+
+/* Moldura do canvas da galáxia grande: tem o tamanho da tela e corta o que passar dela (ao girar, os cantos do canvas saem da tela e, sem o corte, a página ganharia barras de rolagem) */
+#moldura-galaxia {
+	position: absolute;					/* Cobre a tela toda, sem empurrar o mapa dos sistemas */
+	inset: 0;							/* Do canto ao canto da tela */
+	overflow: hidden;					/* O que o canvas girado deixar passar da tela é cortado */
+}
+
+/* ---------- Galáxias do Universo ---------- */
+/* Cada galáxia é um link: o cursor vira mãozinha */
+.galaxia-mini {
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Área invisível que aumenta a região de hover/clique da galáxia */
+.galaxia-mini .area {
+	fill: transparent;					/* Transparente, mas ainda recebe o mouse */
+}
+
+/* Corpo da galáxia: cresce um pouco no hover, a partir do próprio centro */
+.galaxia-mini .corpo {
+	transform-box: fill-box;			/* A origem da transformação é a caixa do próprio desenho */
+	transform-origin: center;			/* Cresce a partir do centro */
+	transition: transform 0.35s ease;	/* Cresce suavemente */
+}
+
+/* Galáxia maior quando o mouse está sobre ela ou sobre o cartão dela, ou quando o teclado está nela (a classe em-destaque vem do universo.js) */
+.galaxia-mini:hover .corpo,
+.galaxia-mini:focus-visible .corpo,
+.galaxia-mini.em-destaque .corpo {
+	transform: scale(1.1);				/* 10% maior */
+}
+
+/* ---------- Sistemas solares da galáxia (miniaturas) ---------- */
+/* Cada sistema é um link: o cursor vira mãozinha */
+.sistema {
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Área invisível que aumenta a região de hover/clique do sistema */
+.sistema .area {
+	fill: transparent;					/* Transparente, mas ainda recebe o mouse */
+}
+
+/* A sombra não recebe o mouse (quem recebe é a área invisível) */
+.sistema .sombra {
+	pointer-events: none;				/* Cliques e hover atravessam a sombra */
+}
+
+/* Brilho da estrela: suave em repouso, com transição ao passar o mouse */
+.sistema .brilho {
+	opacity: 0.75;						/* Um pouco apagado em repouso */
+	transition: opacity 0.25s;			/* Muda suavemente de opacidade */
+}
+
+/* Brilho no máximo quando o mouse está sobre o sistema ou o teclado está nele */
+.sistema:hover .brilho,
+.sistema:focus-visible .brilho {
+	opacity: 1;							/* Brilho total */
+}
+
+/* Pulsar do brilho da estrela: o grupo cresce e encolhe e muda um pouco de intensidade, num ritmo diferente para cada estrela (as variáveis vêm do js/sistemas.js) */
+.sistema .pulso {
+	transform-box: fill-box;			/* A escala é medida a partir do próprio brilho... */
+	transform-origin: center;			/* ...e acontece em torno do centro dele (a estrela) */
+	animation: pulsar-estrela var(--pulso-periodo, 5s) ease-in-out var(--pulso-atraso, 0s) infinite;	/* Repete para sempre, suavemente */
+}
+
+/* Um ciclo do pulsar: começa e termina menor e mais fraco, e no meio fica maior e mais forte */
+@keyframes pulsar-estrela {
+	0%, 100% {
+		transform: scale(0.9);			/* Um pouco menor */
+		opacity: 0.7;					/* Um pouco mais fraco */
+	}
+	50% {
+		transform: scale(1.12);			/* Um pouco maior */
+		opacity: 1;						/* Intensidade total */
+	}
+}
+
+/* Com as animações desligadas (botão "Animações"), a estrela fica parada */
+body.sem-animacoes .sistema .pulso {
+	animation: none;					/* Sem pulsar */
+}
+
+/* Órbitas: linhas finas e discretas */
+.sistema .orbita {
+	fill: none;							/* Sem preenchimento (só a linha) */
+	stroke: #fff;						/* Linha branca */
+	stroke-opacity: 0.45;				/* Meio transparente em repouso */
+	stroke-width: 1.2;					/* Espessura da linha */
+	transition: stroke-opacity 0.25s;	/* Muda suavemente de opacidade */
+}
+
+/* Órbitas mais visíveis quando o mouse está sobre o sistema ou o teclado está nele */
+.sistema:hover .orbita,
+.sistema:focus-visible .orbita {
+	stroke-opacity: 0.8;				/* Linha mais forte */
+}
+
+/* ---------- Sistema solar (tela grande) ---------- */
+/* Mapa do sistema: ocupa a tela toda e deixa a estrela brilhar além da borda do mapa, se for preciso */
+#mapa-sistema {
+	overflow: visible;					/* Nada é cortado na borda do mapa */
+}
+
+/* A estrela central não recebe o mouse (só os planetas vão receber, na etapa das anotações) */
+.estrela-central {
+	pointer-events: none;				/* Cliques e hover atravessam a estrela */
+}
+
+/* Órbitas da tela grande: linhas finas e discretas, como as da miniatura */
+.orbita-grande {
+	fill: none;							/* Sem preenchimento (só a linha) */
+	stroke: #fff;						/* Linha branca */
+	stroke-opacity: 0.3;				/* Bem transparente */
+	stroke-width: 1.5;					/* Espessura da linha */
+	pointer-events: none;				/* As órbitas não recebem o mouse */
+}
+
+/* Cada planeta da tela do Sistema é um link para a página da anotação: o cursor vira mãozinha (o "a" evita pegar as miniaturas da Galáxia, que também usam a classe "planeta") */
+a.planeta {
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Foco do teclado no planeta: sem o contorno padrão do navegador (ele cobriria a caixa inteira do cartão); o planeta ganha um anel branco e o cartão fica em destaque */
+a.planeta:focus-visible {
+	outline: none;						/* Sem o contorno padrão */
+}
+
+/* Anel branco em volta do planeta que está com o foco do teclado (o "aro" é um círculo invisível do tamanho do planeta, desenhado por cima da textura) */
+a.planeta:focus-visible .aro {
+	stroke: #fff;						/* Contorno branco */
+	stroke-width: 3;					/* Espessura do contorno (em unidades do mapa) */
+}
+
+/* Textura do planeta e da estrela: aparece devagar quando fica pronta (ela é pintada por script, uma por vez, logo depois de o sistema abrir) */
+.planeta .textura,
+.estrela-central .textura {
+	opacity: 0;							/* Invisível até a pintura terminar */
+	transition: opacity 0.4s ease;		/* Aparece suavemente */
+	pointer-events: none;				/* Não recebe o mouse (quem recebe é a área invisível) */
+}
+
+/* Textura pronta */
+.planeta .textura.pronta,
+.estrela-central .textura.pronta {
+	opacity: 1;							/* Visível */
+}
+
+/* Quem prefere menos movimento vê a textura aparecer de uma vez */
+@media (prefers-reduced-motion: reduce) {
+	.planeta .textura,
+	.estrela-central .textura {
+		transition: none;				/* Sem o aparecimento suave */
+	}
+}
+
+/* Planeta: a área invisível maior recebe o mouse; o corpo só aparece (o nome fica no cartão de vidro) */
+.planeta .area {
+	fill: transparent;					/* Transparente, mas ainda recebe o mouse */
+}
+
+/* O corpo do planeta não recebe o mouse (quem recebe é a área invisível) */
+.planeta .corpo {
+	pointer-events: none;				/* Cliques e hover atravessam o corpo */
+}
+
+/* ---------- Cartões de vidro (nomes por cima do mapa) ---------- */
+/* Camada dos cartões de cada tela: cobre a janela e não atrapalha o mouse (só os cartões clicáveis recebem cliques); some durante o zoom e volta, devagar, quando ele termina */
+.cartoes {
+	position: absolute;					/* Dentro do grupo de textos da tela */
+	inset: 0;							/* Cobre a janela toda */
+	pointer-events: none;				/* Cliques atravessam a camada */
+	transition: opacity 0.3s ease;		/* Some e aparece suavemente */
+}
+
+/* Durante o zoom os cartões somem (andam em pixels e não crescem com o mapa); voltam quando o zoom termina */
+body.em-transicao .cartoes {
+	opacity: 0;							/* Camada invisível enquanto o zoom toca */
+}
+
+/* Cartão: um vidro pequeno com o nome; o JS põe cada um no lugar por "transform" (começa no canto da janela) */
+.cartao {
+	position: absolute;					/* Solto na camada, posicionado pelo JS */
+	left: 0;							/* Começa no canto superior esquerdo... */
+	top: 0;								/* ...e o JS o leva até o ponto certo */
+	box-sizing: border-box;				/* O padding entra na largura máxima */
+	width: max-content;					/* Largura do texto, sem quebrar linha... */
+	max-width: 220px;					/* ...até este limite (nomes maiores terminam com "…") */
+	padding: 6px 14px 7px;				/* Espaço interno do cartão */
+	border-radius: 12px;				/* Cantos arredondados, um pouco menores que os dos painéis */
+	text-align: center;					/* Texto centralizado */
+	color: #fff;						/* Texto branco */
+	pointer-events: none;				/* Por padrão o cartão não recebe o mouse (o que está atrás dele continua acessível) */
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.04)), rgb(10 12 28 / 0.4);	/* Vidro branco translúcido sobre um fundo escuro leve: o texto continua legível mesmo sobre o núcleo claro da galáxia */
+	-webkit-backdrop-filter: blur(4px);	/* Desfoque do fundo (Safari), um pouco maior que o dos painéis */
+	backdrop-filter: blur(4px);			/* Desfoque do fundo */
+	box-shadow:
+		inset 1px 1px 0 rgb(255 255 255 / 0.4),
+		inset -1px -1px 0 rgb(255 255 255 / 0.25),
+		0 6px 20px rgb(0 0 0 / 0.35);	/* Brilho nas bordas e sombra mais leve que a dos painéis */
+	transition: background 0.25s, border-color 0.25s, opacity 0.25s;	/* Mudanças suaves de destaque e profundidade */
+	animation: cartao-aparece 0.2s ease-out;	/* Aparece com um fade rápido sempre que passa a ser mostrado */
+}
+
+/* Cartão clicável (os do Universo): recebe o mouse e mostra a mãozinha */
+.cartao.clicavel {
+	pointer-events: auto;				/* Recebe o mouse */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Faixa invisível em cima do cartão clicável: cobre o espacinho entre a galáxia e o cartão, para o destaque não piscar ao passar de um para o outro */
+.cartao.clicavel::before {
+	content: "";						/* Elemento vazio */
+	position: absolute;					/* Fora do fluxo do texto */
+	left: 0;							/* Da borda esquerda... */
+	right: 0;							/* ...até a direita */
+	top: -10px;							/* Sobe 10px acima do cartão */
+	height: 10px;						/* Altura da faixa */
+}
+
+/* Durante o zoom nenhum cartão recebe cliques */
+body.em-transicao .cartao {
+	pointer-events: none;				/* Cliques atravessam */
+}
+
+/* Cartão em destaque (mouse no objeto ou no cartão; no Sistema, mouse ou foco do teclado no planeta): vidro mais claro e borda mais forte */
+.cartao.em-destaque,
+.planeta:hover .cartao,
+.planeta:focus-visible .cartao {
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.12)), rgb(10 12 28 / 0.4);	/* Vidro mais claro (com o mesmo fundo escuro leve) */
+	border-color: rgb(255 255 255 / 0.4);	/* Borda mais forte */
+}
+
+/* Cartão de planeta (tela do Sistema): vive dentro do SVG, junto do planeta, e por isso é desenhado na mesma profundidade dele: a estrela e os planetas que passam na frente o escondem */
+.cartao-planeta {
+	overflow: visible;					/* O cartão pode passar da caixa do <foreignObject> sem ser cortado */
+	pointer-events: none;				/* Cliques e hover atravessam a caixa (quem recebe é o planeta) */
+	transition: opacity 0.3s ease;		/* Some e aparece suavemente */
+}
+
+/* Durante o zoom os cartões dos planetas somem (o mapa cresce, os cartões não devem crescer junto); voltam quando o zoom termina */
+body.em-transicao .cartao-planeta {
+	opacity: 0;							/* Invisível enquanto o zoom toca */
+}
+
+/* O cartão do planeta recebe cliques (abre a anotação, como o planeta) e mostra a mãozinha */
+.cartao-planeta .cartao {
+	pointer-events: auto;				/* Recebe o mouse (durante o zoom a regra "body.em-transicao .cartao" tira isso) */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Linha que centraliza o cartão na caixa do <foreignObject> */
+.cartao-linha {
+	display: flex;						/* Centraliza o cartão... */
+	justify-content: center;			/* ...na horizontal */
+	pointer-events: none;				/* Não recebe o mouse */
+}
+
+/* O cartão dentro do SVG segue o fluxo normal da linha e é desenhado de volta ao tamanho de tela (o mapa está reduzido ou ampliado na janela; a escala inversa desfaz isso) */
+.cartao-planeta .cartao {
+	position: static;					/* Em vez de solto na janela, fica na linha */
+	flex: none;							/* Não encolhe nem estica */
+	transform-origin: top center;		/* A escala parte do meio da borda de cima, onde o cartão encosta no planeta */
+	transform: scale(var(--escala-inversa, 1));	/* Escala inversa à do mapa (o JS escreve a variável no <svg>) */
+}
+
+/* Nome: a linha principal do cartão */
+.cartao-nome {
+	display: block;						/* Uma linha própria */
+	overflow: hidden;					/* O que passa da largura máxima é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Nome numa linha só */
+	font-size: 14px;					/* Tamanho do nome */
+	font-weight: 600;					/* Um pouco mais forte */
+	line-height: 1.3;					/* Altura da linha */
+	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);	/* Sombra para o texto ler bem sobre o vidro */
+}
+
+/* Detalhe: a linha menor embaixo do nome (quantidade de sistemas ou de anotações) */
+.cartao-detalhe {
+	display: block;						/* Uma linha própria */
+	white-space: nowrap;				/* Numa linha só */
+	font-size: 12px;					/* Menor que o nome */
+	line-height: 1.3;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.8);		/* Branco um pouco mais discreto que o nome */
+	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);	/* Sombra para o texto ler bem sobre o vidro */
+}
+
+/* Fade de entrada do cartão (só a opacidade: o "transform" é usado para posicionar) */
+@keyframes cartao-aparece {
+	from {
+		opacity: 0;						/* Começa invisível e termina na opacidade normal do cartão */
+	}
+}
+
+/* Com as animações desligadas (botão "Animações"), os cartões aparecem e mudam na hora */
+body.sem-animacoes .cartao {
+	animation: none;					/* Sem fade de entrada */
+	transition: none;					/* Sem transições de destaque */
+}
+
+/* ---------- Acessibilidade e compatibilidade ---------- */
+/* Quem pediu menos animação não vê as transições de hover (o zoom entre as telas tem o botão próprio) */
+@media (prefers-reduced-motion: reduce) {
+	.galaxia-mini .corpo,
+	.sistema .brilho,
+	.sistema .orbita,
+	.cartao {
+		transition: none;				/* Troca instantânea, sem animação */
+	}
+}
+
+/* Plano B: se o navegador não suportar o desfoque, o vidro fica mais escuro para continuar legível */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.vidro {
+		background: rgb(20 15 50 / 0.7);	/* Fundo escuro e translúcido */
+	}
+}

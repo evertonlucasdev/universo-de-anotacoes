@@ -1,0 +1,170 @@
+/* Estilos só da página de backup (a base — céu, vidro, caminho e botões — vem do css/anotacao.css) */
+
+/* ---------- Cartão ---------- */
+/* Cartão de vidro com as duas partes da página (mesma aparência do cartão da anotação) */
+.bloco {
+	padding: 32px 40px;					/* Espaço interno */
+	border-radius: 28px;				/* Cantos arredondados */
+}
+
+/* Frase de apresentação logo abaixo do título */
+.intro {
+	margin: 0 0 8px;					/* Espaço embaixo */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 1.5;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.8);		/* Branco um pouco apagado */
+}
+
+/* ---------- Seções ---------- */
+/* Cada parte (exportar, importar): uma linha fina em cima separa das outras */
+.secao {
+	margin-top: 28px;					/* Espaço em cima */
+	padding-top: 24px;					/* Espaço entre a linha e o conteúdo */
+	border-top: 1px solid rgb(255 255 255 / 0.15);	/* Linha fina */
+}
+
+/* Título da seção */
+.secao h2 {
+	margin: 0 0 8px;					/* Espaço embaixo */
+	font-size: 22px;					/* Tamanho do título */
+}
+
+/* Parágrafos da seção */
+.secao p {
+	margin: 0 0 16px;					/* Espaço embaixo */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 1.5;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
+}
+
+/* Quantidade de itens do aparelho: discreta */
+.secao .resumo {
+	font-size: 14px;					/* Texto menor */
+	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
+}
+
+/* ---------- Campo de arquivo ---------- */
+/* O campo de arquivo fica invisível, mas continua existindo para o teclado e para leitores de tela (o botão "Escolher arquivo" é o rótulo dele) */
+.arquivo-oculto {
+	position: absolute;					/* Fora do fluxo da página */
+	width: 1px;							/* Minúsculo */
+	height: 1px;						/* Minúsculo */
+	opacity: 0;							/* Invisível */
+	overflow: hidden;					/* Sem partes à mostra */
+}
+
+/* Quando o campo recebe o foco do teclado, o botão (rótulo) mostra um contorno */
+.arquivo-oculto:focus-visible + .botao {
+	outline: 2px solid rgb(255 255 255 / 0.7);	/* Contorno branco */
+	outline-offset: 2px;				/* Um respiro entre o botão e o contorno */
+}
+
+/* ---------- Mensagens ---------- */
+/* Mensagem de resultado (exportar e importar): discreta; some quando está vazia (o ".secao" na frente faz esta regra vencer a dos parágrafos da seção) */
+.secao .mensagem {
+	margin: 12px 0 0;					/* Espaço em cima */
+	font-size: 14px;					/* Texto menor */
+	color: rgb(255 255 255 / 0.75);		/* Branco apagado */
+}
+
+/* Mensagem vazia não ocupa espaço */
+.secao .mensagem:empty {
+	display: none;						/* Escondida */
+}
+
+/* Mensagem de problema: âmbar suave (o mesmo da página da anotação) */
+.secao .mensagem.aviso {
+	color: #ffd9a0;						/* Âmbar suave */
+}
+
+/* ---------- Prévia da importação ---------- */
+/* Caixa com o resumo: um painel mais escuro dentro do vidro */
+.previa {
+	margin-top: 16px;					/* Espaço em cima */
+	padding: 16px 20px;					/* Espaço interno */
+	border-radius: 18px;				/* Cantos arredondados */
+	background: rgb(10 12 28 / 0.4);	/* Camada escura translúcida */
+	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
+}
+
+/* Nome e data do arquivo */
+.secao .previa-arquivo {
+	margin: 0 0 12px;					/* Espaço embaixo */
+	font-size: 14px;					/* Texto menor */
+	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
+	overflow-wrap: anywhere;			/* Quebra nomes compridos de arquivo */
+}
+
+/* Listas da prévia: sem marcadores e sem recuo */
+.previa-contagens,
+.previa-anotacoes {
+	margin: 0 0 12px;					/* Espaço embaixo */
+	padding: 0;							/* Sem recuo */
+	list-style: none;					/* Sem marcadores */
+}
+
+/* Linhas de contagem */
+.previa-contagens li {
+	margin: 2px 0;						/* Pouco espaço entre as linhas */
+	font-size: 16px;					/* Tamanho do texto */
+}
+
+/* Lista de anotações: uma linha por anotação, com o nome à esquerda e a etiqueta à direita */
+.previa-anotacoes li {
+	display: flex;						/* Nome e etiqueta lado a lado */
+	justify-content: space-between;		/* Um em cada ponta */
+	align-items: center;				/* Alinhados na altura */
+	gap: 12px;							/* Espaço entre os dois */
+	padding: 6px 0;						/* Espaço em cima e embaixo */
+	border-top: 1px solid rgb(255 255 255 / 0.08);	/* Linha fina entre as anotações */
+	font-size: 15px;					/* Tamanho do texto */
+}
+
+/* Nome da anotação: nomes compridos terminam em "…" */
+.previa-nome {
+	min-width: 0;						/* Deixa o nome encolher dentro da linha */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Numa linha só */
+}
+
+/* Etiqueta "nova" / "atualizada" */
+.etiqueta {
+	flex: none;							/* Não encolhe */
+	padding: 2px 10px;					/* Espaço interno */
+	border-radius: 999px;				/* Formato de pílula */
+	background: rgb(255 255 255 / 0.14);	/* Vidro claro */
+	font-size: 12px;					/* Texto pequeno */
+}
+
+/* "e mais N…" no fim da lista: discreto e sem linha em cima */
+.previa-anotacoes .previa-resto {
+	color: rgb(255 255 255 / 0.6);		/* Apagado */
+	border-top: 0;						/* Sem linha */
+}
+
+/* Botões da prévia: na direita, quebrando de linha se faltar espaço */
+.previa-botoes {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebra de linha se faltar espaço */
+	justify-content: flex-end;			/* Na direita */
+	gap: 12px;							/* Espaço entre os botões */
+}
+
+/* O atributo hidden precisa vencer o display: flex acima */
+.previa-botoes [hidden],
+.previa [hidden] {
+	display: none !important;			/* Escondido de verdade */
+}
+
+/* ---------- Telas estreitas ---------- */
+/* Em telas estreitas o cartão usa menos espaço interno */
+@media (max-width: 600px) {
+	.bloco {
+		padding: 24px 20px;				/* Menos espaço interno */
+		border-radius: 22px;			/* Cantos um pouco menores */
+	}
+	.previa {
+		padding: 14px;					/* Prévia mais justa */
+	}
+}

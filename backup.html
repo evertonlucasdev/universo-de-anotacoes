@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Backup — Universo de Anotações</title>
+	<!-- Base visual compartilhada com a página da anotação (céu, vidro, caminho e botões) -->
+	<!-- Ícone da aba do navegador -->
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="stylesheet" href="css/anotacao.css">
+	<!-- Estilos só desta página -->
+	<link rel="stylesheet" href="css/backup.css">
+</head>
+
+<body>
+	<!-- Céu de fundo (o mesmo do Cadastro), cobrindo a janela inteira (desenhado pelo JS) -->
+	<canvas id="fundo-cadastro" aria-hidden="true"></canvas>
+
+	<!-- Conteúdo principal da página -->
+	<main class="pagina">
+		<!-- Caminho: Universo > Backup -->
+		<nav class="caminho" aria-label="Caminho até esta página">
+			<ol>
+				<li title="Universo"><a href="index.html">Universo</a></li>
+				<li title="Backup"><span aria-current="page">Backup</span></li>
+			</ol>
+		</nav>
+
+		<!-- Cartão de vidro com as duas partes da página -->
+		<article class="bloco vidro">
+			<!-- Título e explicação -->
+			<h1 class="nome">Backup e transferência</h1>
+			<p class="intro">Leve suas anotações de um aparelho para outro por meio de um arquivo. Os dados continuam só no navegador: nada é enviado para a internet.</p>
+
+			<!-- Parte 1: exportar -->
+			<section class="secao" aria-labelledby="titulo-exportar">
+				<h2 id="titulo-exportar">Exportar</h2>
+				<p>Baixa um arquivo com todas as suas galáxias, sistemas e anotações.</p>
+				<!-- Quantidade de itens que há neste aparelho (preenchida pelo JS) -->
+				<p id="resumo-local" class="resumo"></p>
+				<!-- Baixa o arquivo -->
+				<button id="botao-exportar" class="botao vidro" type="button">Baixar backup</button>
+				<!-- Resultado da exportação (preenchido pelo JS) -->
+				<p id="mensagem-exportar" class="mensagem" role="status" aria-live="polite"></p>
+			</section>
+
+			<!-- Parte 2: importar -->
+			<section class="secao" aria-labelledby="titulo-importar">
+				<h2 id="titulo-importar">Importar</h2>
+				<p>Escolha um arquivo de backup. O que for novo entra, o que estiver mais recente no arquivo atualiza a cópia deste aparelho, e o resto fica como está. Antes de aplicar, você vê um resumo.</p>
+				<!-- Campo de arquivo (fica invisível; o botão "Escolher arquivo" logo abaixo é o rótulo dele) -->
+				<input id="arquivo" class="arquivo-oculto" type="file" accept=".json,application/json">
+				<label id="rotulo-arquivo" class="botao vidro" for="arquivo">Escolher arquivo…</label>
+				<!-- Resultado da leitura do arquivo e da importação (preenchido pelo JS) -->
+				<p id="mensagem-importar" class="mensagem" role="status" aria-live="polite"></p>
+
+				<!-- Resumo do que a importação vai fazer (aparece depois de escolher um arquivo válido) -->
+				<div id="previa" class="previa" hidden>
+					<!-- De qual arquivo e de quando é (preenchido pelo JS) -->
+					<p id="previa-arquivo" class="previa-arquivo"></p>
+					<!-- Contagens por tipo (preenchidas pelo JS) -->
+					<ul id="previa-contagens" class="previa-contagens"></ul>
+					<!-- Aviso sobre itens que não puderam entrar (preenchido pelo JS) -->
+					<p id="previa-ignorados" class="mensagem aviso" hidden></p>
+					<!-- Algumas anotações que vão entrar ou ser atualizadas (preenchidas pelo JS) -->
+					<ul id="previa-anotacoes" class="previa-anotacoes"></ul>
+					<!-- Botões da prévia -->
+					<div class="previa-botoes">
+						<button id="botao-cancelar-importacao" class="botao vidro" type="button">Cancelar</button>
+						<button id="botao-aplicar-importacao" class="botao vidro" type="button">Aplicar importação</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Rodapé -->
+			<footer class="rodape">
+				<a class="botao vidro" href="index.html">← Voltar ao Universo</a>
+			</footer>
+		</article>
+	</main>
+
+	<!-- Camada de dados (localStorage) -->
+	<script src="js/dados.js"></script>
+	<!-- Funções de apoio (sorteios previsíveis) -->
+	<script src="js/util.js"></script>
+	<!-- Desenha um céu: nuvens de poeira cósmica e estrelas da janela inteira -->
+	<script src="js/ceu.js"></script>
+	<!-- Desenha o céu de fundo (o mesmo do Cadastro) -->
+	<script src="js/fundo-cadastro.js"></script>
+	<!-- Exportar e importar os dados -->
+	<script src="js/backup.js"></script>
+</body>
+
+</html>

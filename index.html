@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Universo de Anotações</title>
+	<!-- Ícone da aba do navegador -->
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="stylesheet" href="css/app.css">
+	<!-- Se o endereço pede uma galáxia ou um sistema, a página fica escondida até o navegacao.js escolher a tela certa (sem isso, o Universo aparece por um instante antes) -->
+	<script>
+		if (location.search) document.documentElement.classList.add("carregando");	// Só esconde quando há ?galaxia= ou ?sistema= (o Universo puro aparece direto)
+		// Plano B: quando a página terminar de carregar, mostra de qualquer jeito (se algum script falhar, a página não fica escondida para sempre)
+		window.addEventListener("load", function () {	// Evento disparado quando todos os scripts já rodaram
+			document.documentElement.classList.remove("carregando");	// Tira o esconderijo
+		});
+	</script>
+</head>
+
+<body data-cena="universo">
+	<!-- Fundo do Universo (galáxias distantes e estrelas), cobrindo a janela inteira (desenhado pelo JS) -->
+	<canvas id="fundo-universo" aria-hidden="true"></canvas>
+
+	<!-- Estrelas e poeira de fundo da tela da galáxia, cobrindo a janela inteira (desenhadas pelo JS; ficam escondidas no Universo) -->
+	<canvas id="estrelas" aria-hidden="true" hidden></canvas>
+
+	<!-- Estrelas e poeira de fundo da tela do Sistema, cobrindo a janela inteira (desenhadas pelo JS; ficam escondidas nas outras telas) -->
+	<canvas id="fundo-sistema" aria-hidden="true" hidden></canvas>
+
+	<!-- Poeira estelar que aparece só durante o zoom entre as telas: raios suaves de poeira e, por cima, grãozinhos brilhantes (desenhados pelo JS) -->
+	<canvas id="nevoa" aria-hidden="true" hidden></canvas>
+	<canvas id="poeira" aria-hidden="true" hidden></canvas>
+
+	<!-- Textos fixos do Universo: título e aviso de "sem galáxias" ou "sem posição" -->
+	<div id="textos-universo" class="textos">
+		<!-- Título da tela do Universo -->
+		<h1 class="titulo">Universo de Anotações</h1>
+		<!-- Aviso que aparece quando não há galáxias ou quando faltam posições (preenchido pelo JS) -->
+		<p id="aviso-universo" class="aviso vidro" hidden></p>
+		<!-- Camada dos cartões de vidro com o nome de cada galáxia, embaixo dela (preenchida pelo JS) -->
+		<div id="cartoes-universo" class="cartoes"></div>
+	</div>
+
+	<!-- Textos fixos da Galáxia: nome da galáxia e aviso de sistemas sem posição -->
+	<div id="textos-galaxia" class="textos" hidden>
+		<!-- Nome da galáxia mostrada (preenchido pelo JS) -->
+		<h1 id="titulo-galaxia" class="titulo"></h1>
+		<!-- Aviso que aparece quando há mais sistemas do que posições nos braços (preenchido pelo JS) -->
+		<p id="aviso-sistemas" class="aviso vidro" hidden></p>
+		<!-- Camada do cartão de vidro que aparece ao passar o mouse (ou focar com o teclado) num sistema (preenchida pelo JS) -->
+		<div id="cartoes-galaxia" class="cartoes"></div>
+	</div>
+
+	<!-- Textos fixos do Sistema: nome do sistema e aviso de "sem planetas" ou "planetas sem órbita" -->
+	<div id="textos-sistema" class="textos" hidden>
+		<!-- Nome do sistema mostrado (preenchido pelo JS) -->
+		<h1 id="titulo-sistema" class="titulo"></h1>
+		<!-- Aviso que aparece quando o sistema não tem planetas ou tem mais planetas do que órbitas (preenchido pelo JS) -->
+		<p id="aviso-planetas" class="aviso vidro" hidden></p>
+	</div>
+
+	<!-- Botões do canto superior direito -->
+	<nav id="acoes">
+		<!-- Volta um nível: da galáxia para o Universo e do sistema para a galáxia (o texto e o destino são preenchidos pelo JS; some no Universo) -->
+		<a id="link-voltar" class="botao vidro" href="index.html" hidden>← Universo</a>
+		<!-- Liga e desliga as animações: o zoom entre as telas e os planetas girando (o texto é preenchido pelo JS) -->
+		<button id="botao-animacoes" class="botao vidro" type="button" aria-pressed="false" title="Liga ou desliga as animações (zoom entre as telas e planetas em órbita)"></button>
+		<!-- Link para a página de backup (exportar as anotações num arquivo e importar de outro aparelho) -->
+		<a id="link-backup" class="botao vidro" href="backup.html">Backup</a>
+		<!-- Link para a tela de cadastro (criar, editar e apagar galáxias, sistemas e planetas) -->
+		<a id="link-cadastro" class="botao vidro" href="cadastro.html">Cadastro</a>
+	</nav>
+
+	<!-- Palco: caixa 16:10 que cabe inteira na janela e guarda as duas telas, uma sobre a outra (role="main" diz aos leitores de tela que esta é a parte principal da página) -->
+	<div id="palco" role="main">
+		<!-- Tela do Universo: o panorama com todas as galáxias -->
+		<div id="cena-universo" class="cena">
+			<!-- Mapa: um único SVG com o mesmo sistema de coordenadas (1600 x 1000) da galáxia -->
+			<svg id="universo" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Universo com as galáxias">
+				<!-- Camada onde as galáxias em espiral são desenhadas (tabindex="-1" impede que o Tab pare nela: sem isso o Chrome dá uma parada extra, invisível, antes da primeira galáxia) -->
+				<g id="camada-galaxias" tabindex="-1"></g>
+			</svg>
+		</div>
+
+		<!-- Tela da Galáxia: a galáxia grande (canvas) e, por cima, os sistemas solares (SVG) -->
+		<div id="cena-galaxia" class="cena" hidden>
+			<!-- Galáxia grande, desenhada por script (js/fundo.js), com a mesma aparência da miniatura do Universo -->
+			<!-- Moldura do canvas: tem o tamanho da tela e corta o que sobrar quando a galáxia gira (veja o app.css); sem ela, os cantos do canvas girado fariam a página ganhar barras de rolagem -->
+			<div id="moldura-galaxia">
+				<canvas id="galaxia-grande" aria-hidden="true"></canvas>
+			</div>
+			<!-- Mapa: um único SVG com a camada dos sistemas, no mesmo sistema de coordenadas (1600 x 1000) do canvas -->
+			<svg id="mapa" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Sistemas solares da galáxia">
+				<!-- Camada onde as miniaturas dos sistemas solares são desenhadas (tabindex="-1": sem parada extra do Tab) -->
+				<g id="camada-sistemas" tabindex="-1"></g>
+			</svg>
+		</div>
+
+		<!-- Tela do Sistema: a estrela no centro e os planetas (anotações) girando em órbita -->
+		<div id="cena-sistema" class="cena" hidden>
+			<!-- Mapa: um único SVG com o mesmo sistema de coordenadas (1600 x 1000) das outras telas -->
+			<svg id="mapa-sistema" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Sistema solar com os planetas">
+				<!-- Camada onde a estrela, as órbitas e os planetas são desenhados (tabindex="-1": sem parada extra do Tab) -->
+				<g id="camada-planetas" tabindex="-1"></g>
+			</svg>
+		</div>
+	</div>
+
+	<script src="js/dados.js"></script>
+	<!-- Funções de apoio (SVG, sorteios previsíveis e canvas) -->
+	<script src="js/util.js"></script>
+	<!-- Desenha um céu: nuvens de poeira cósmica e estrelas da janela inteira -->
+	<script src="js/ceu.js"></script>
+	<!-- Funções dos cartões de vidro (nome por cima do mapa) usadas pelos três níveis -->
+	<script src="js/cartoes.js"></script>
+	<!-- Parâmetros, geometria e miniatura das galáxias em espiral -->
+	<script src="js/espiral.js"></script>
+	<!-- Desenha a galáxia grande a partir de campos de luz e poeira -->
+	<script src="js/galaxia-grande.js"></script>
+	<!-- Desenha as galáxias do Universo (miniaturas clicáveis) -->
+	<script src="js/universo.js"></script>
+	<!-- Desenha o fundo do Universo (galáxias distantes e estrelas) -->
+	<script src="js/fundo-universo.js"></script>
+	<!-- Desenha o fundo da galáxia: estrelas e poeira da janela e a galáxia grande -->
+	<script src="js/fundo.js"></script>
+	<!-- Desenha as miniaturas dos sistemas nos braços da galáxia -->
+	<script src="js/sistemas.js"></script>
+	<!-- Desenha os planetas (superfície pintada por script, anéis e atmosfera) -->
+	<script src="js/planetas.js"></script>
+	<!-- Desenha a estrela central (esfera com granulação, pintada por script) -->
+	<script src="js/estrela.js"></script>
+	<!-- Desenha a tela do Sistema: estrela, órbitas e planetas girando -->
+	<script src="js/sistema.js"></script>
+	<!-- Monta a tela da galáxia escolhida (título, fundo e sistemas) -->
+	<script src="js/galaxia.js"></script>
+	<!-- Desenha a névoa usada no zoom -->
+	<script src="js/nevoa.js"></script>
+	<!-- Calcula e toca a animação de zoom -->
+	<script src="js/transicao.js"></script>
+	<!-- Faz as galáxias girarem bem devagar (miniaturas do Universo e galáxia grande com seus sistemas) -->
+	<script src="js/giro-galaxias.js"></script>
+	<!-- Controla a tela mostrada, o botão voltar do navegador e o botão de zoom -->
+	<script src="js/navegacao.js"></script>
+</body>
+
+</html>

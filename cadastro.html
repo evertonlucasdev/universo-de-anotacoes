@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Cadastro — Universo de Anotações</title>
+	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+	<canvas id="fundo-cadastro"></canvas>
+	<main class="painel">
+		<h1>Cadastro</h1>
+		<p>Crie e organize suas galáxias, sistemas e planetas.</p>
+		<p><a href="index.html">← Voltar ao Universo</a></p>
+
+		<h2>Galáxias</h2>
+		<form id="form-galaxia">
+			<input name="nome" placeholder="Nome da galáxia" required>
+			<button type="submit">Criar galáxia</button>
+		</form>
+		<ul id="lista-galaxias"></ul>
+
+		<h2>Sistemas</h2>
+		<select id="select-galaxia" aria-label="Galáxia onde o novo sistema será criado"></select>
+		<form id="form-sistema">
+			<input name="nome" placeholder="Nome do sistema" required>
+			<button type="submit">Criar sistema</button>
+		</form>
+		<ul id="lista-sistemas"></ul>
+
+		<h2>Planetas</h2>
+		<select id="select-sistema" aria-label="Sistema onde o novo planeta será criado"></select>
+		<form id="form-planeta">
+			<input name="nome" placeholder="Nome do planeta" required>
+			<textarea name="texto" placeholder="Anotação" rows="3"></textarea>
+			<button type="submit">Criar planeta</button>
+		</form>
+		<ul id="lista-planetas"></ul>
+	</main>
+
+	<script src="js/dados.js"></script>
+	<script src="js/util.js"></script>
+	<script src="js/ceu.js"></script>
+	<script src="js/fundo-cadastro.js"></script>
+	<script src="js/ui.js"></script>
+</body>
+
+</html>

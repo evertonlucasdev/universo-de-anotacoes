@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Galáxia</title>
+</head>
+
+<body>
+	<!-- Página antiga da galáxia: agora a galáxia é uma tela do index.html; quem abrir esta página (por um favorito antigo, por exemplo) é levado para lá -->
+	<noscript><a href="index.html">Abrir o Universo de Anotações</a></noscript>
+
+	<script>
+		// Lê o id que a página antiga recebia na URL (?id=...)
+		const idAntigo = new URLSearchParams(location.search).get("id");
+		// Troca esta página pelo index.html (replace não deixa esta página no histórico), já abrindo a galáxia do id, se houver
+		location.replace("index.html" + (idAntigo ? "?galaxia=" + encodeURIComponent(idAntigo) : ""));
+	</script>
+</body>
+
+</html>
