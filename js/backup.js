@@ -14,7 +14,7 @@ const previaAnotacoes = document.querySelector("#previa-anotacoes");			// Lista 
 const botaoCancelarImportacao = document.querySelector("#botao-cancelar-importacao");	// Botão "Cancelar" da prévia
 const botaoAplicarImportacao = document.querySelector("#botao-aplicar-importacao");		// Botão "Aplicar importação" da prévia
 const FORMATO_BACKUP = "anotaverso";											// Nome que identifica um arquivo deste app
-const VERSAO_BACKUP = 1;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número)
+const VERSAO_BACKUP = 2;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número; a versão 2 acrescentou a vaga de cada anotação, e arquivos da versão 1 continuam aceitos)
 const TAMANHO_MAXIMO_BACKUP = 20 * 1024 * 1024;									// Tamanho máximo do arquivo aceito (20 MB)
 const MAXIMO_ANOTACOES_NA_PREVIA = 10;											// Quantas anotações aparecem na lista da prévia
 const MAXIMO_TAMANHO_ID = 200;													// Tamanho máximo de um id aceito
@@ -107,6 +107,11 @@ function conferirData(valor) {
 	return typeof valor === "string" ? valor : "";								// Só aceita texto
 }
 
+// Função que devolve a vaga de uma anotação (número inteiro a partir de 1) ou undefined se ela não existir ou for inválida: arquivos da versão 1 não têm vaga, e o dados.js dá uma vaga a quem ficar sem
+function conferirVaga(valor) {
+	return Number.isSafeInteger(valor) && valor >= 1 ? valor : undefined;		// Só aceita número inteiro a partir de 1
+}
+
 // Função que confere uma lista do arquivo, item por item, e devolve cópias limpas (só os campos conhecidos); "limpar" recebe o item e devolve a cópia
 function conferirLista(lista, nomeDoTipo, limpar) {
 	if (!Array.isArray(lista)) recusar("O arquivo não tem a lista de " + nomeDoTipo + ".");	// Sem lista: recusa
@@ -146,7 +151,7 @@ function validarBackup(texto) {
 	});
 	const planetas = conferirLista(dados.planetas, "anotações", function (item, onde) {	// Anotações
 		if (item.texto !== undefined && typeof item.texto !== "string") recusar(onde + ": texto inválido.");	// Texto que não é texto: recusa
-		return { id: conferirId(item.id, onde), sistemaId: conferirId(item.sistemaId, onde), nome: conferirNome(item.nome, onde), texto: item.texto || "", criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
+		return { id: conferirId(item.id, onde), sistemaId: conferirId(item.sistemaId, onde), nome: conferirNome(item.nome, onde), texto: item.texto || "", vaga: conferirVaga(item.vaga), criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
 	});
 	return { exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : "", galaxias: galaxias, sistemas: sistemas, planetas: planetas };	// Conteúdo validado
 }
@@ -327,6 +332,7 @@ function aplicarImportacao() {
 	const dados = carregar();													// Dados atuais (podem ter mudado desde a prévia, por isso o plano é calculado de novo)
 	const plano = calcularImportacao(dados, backupPendente);					// Plano com os dados de agora
 	aplicarPlano(dados, plano);													// Altera o objeto em memória
+	numerarVagas(dados);														// Dá vaga às anotações que vieram sem ela ou com vaga repetida (função do dados.js)
 	// O localStorage pode recusar a gravação (por exemplo, se estiver cheio); como é uma gravação só, nada fica pela metade
 	try {
 		salvar(dados);															// Grava tudo de uma vez (função do dados.js)

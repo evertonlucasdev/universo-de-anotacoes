@@ -1,4 +1,4 @@
-/* Planetas desenhados por script (sem arquivos de imagem): cada anotação ganha um planeta realista. A cor do planeta decide a "família" (rochoso, gasoso, com anéis, oceano, verde ou gelado) e o id da anotação sorteia os detalhes, então o mesmo planeta é sempre igual. A superfície é "pintada" num canvas, ponto a ponto, como uma esfera iluminada (ruído 3D, nuvens, crateras) e entra no SVG como imagem gerada na hora; os anéis são vetoriais (usa util.js e as CORES_PLANETAS do sistemas.js) */
+/* Planetas desenhados por script (sem arquivos de imagem): cada anotação ganha um planeta realista. A cor do planeta decide a "família" (rochoso, gasoso, com anéis, oceano, verde ou gelado) e a vaga do planeta no sistema (1ª, 2ª...) sorteia os detalhes, então o planeta de cada vaga é sempre igual. A superfície é "pintada" num canvas, ponto a ponto, como uma esfera iluminada (ruído 3D, nuvens, crateras) e entra no SVG como imagem gerada na hora; os anéis são vetoriais (usa util.js e as CORES_PLANETAS do sistemas.js) */
 
 /* ---------- Constantes ---------- */
 // Família de cada cor, na mesma ordem das CORES_PLANETAS do sistemas.js (areia, azul, ferrugem, verde, ocre e lilás)
@@ -34,7 +34,7 @@ function plN(numero) {
 	return String(Math.round(numero * 1000) / 1000);					// Arredonda e vira texto
 }
 
-// Função que transforma o id da anotação numa semente bem misturada (ids parecidos dão sequências bem diferentes)
+// Função que transforma o texto de semente recebido (hoje "vaga-" e o número da vaga; antes, o id da anotação) numa semente bem misturada (textos parecidos dão sequências bem diferentes)
 function plSemente(id) {
 	let h = numeroDoId(String(id));										// Número do id (função do util.js)
 	h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;					// Primeira mistura de bits

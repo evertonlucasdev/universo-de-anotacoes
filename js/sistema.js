@@ -26,33 +26,23 @@ let camadaFrente = null;											// <g> dos planetas que estão na frente da e
 let estrelaPulsante = null;											// Círculos da estrela que pulsam, com o raio de repouso de cada um (null enquanto nada foi desenhado)
 
 /* ---------- Parâmetros do sistema ---------- */
-// Função que sorteia o "jeito" do sistema a partir do id dele; a ordem dos sorteios é a mesma da miniatura (sistemas.js), então a cor da estrela, a inclinação e as posições iniciais batem com ela
-// A cor e o tamanho de cada planeta não saem desses sorteios: vêm do id da própria anotação (aparenciaDoPlaneta, do sistemas.js, a mesma função da miniatura), então não mudam quando outras anotações são apagadas
+// Função que sorteia o "jeito" do sistema a partir do id dele; a ordem dos sorteios é a mesma da miniatura (sistemas.js), então a cor da estrela, a inclinação e o ponto de partida batem com ela
+// A cor, o tamanho, a órbita e a posição de cada planeta vêm da vaga dele (as mesmas funções da miniatura, no sistemas.js), então não mudam quando outras anotações são criadas ou apagadas
 function parametrosDoSistema(sistema, desenhados) {
-	const quantidade = desenhados.length;								// Quantos planetas serão desenhados (a lista tem só as anotações que ganham planeta)
 	const sorteio = criarSorteador(numeroDoId(sistema.id));				// Mesmo sorteador da miniatura
 	const corEstrela = CORES_ESTRELAS[Math.floor(sorteio() * CORES_ESTRELAS.length)];	// Cor da estrela (mesma da miniatura)
 	const inclinacao = (sorteio() - 0.5) * 80;							// Inclinação das órbitas, entre -40 e +40 graus (a mesma da miniatura)
-	const quantidadeAneis = Math.min(RAIOS_ORBITAS.length, Math.max(1, quantidade));	// Número de órbitas: de 1 até 3, como na miniatura
+	const partida = sorteio() * 2 * Math.PI;							// Ponto de partida do sistema (o mesmo da miniatura)
+	const quantidadeAneis = quantidadeDeOrbitas(desenhados);			// Número de órbitas: até a mais distante que algum planeta usa (função do sistemas.js, a mesma da miniatura)
 	const raios = [];													// Raio horizontal de cada órbita, já ampliado
-	for (let i = 0; i < quantidadeAneis; i++) {	// Para cada órbita
+	for (let i = 0; i < quantidadeAneis; i++) {							// Para cada órbita
 		raios.push(RAIOS_ORBITAS[i] * ESCALA_SISTEMA);					// Mesmo raio da miniatura, vezes a escala
 	}
-	const planetas = [];												// Órbita, cor, tamanho e ângulo inicial de cada planeta
-	for (let i = 0; i < quantidade; i++) {	// Para cada planeta, na mesma ordem de sorteios da miniatura
-		const angulo = sorteio() * 2 * Math.PI;							// Posição inicial do planeta na órbita
-		sorteio();														// Descarta o número que antes sorteava a cor (igual à miniatura: os ângulos de todos os planetas continuam os mesmos de antes)
-		sorteio();														// Descarta o número que antes sorteava o tamanho
-		const aparencia = aparenciaDoPlaneta(desenhados[i].id);			// Cor e tamanho vêm do id do planeta (função do sistemas.js, a mesma da miniatura)
-		planetas.push({ orbita: i % quantidadeAneis, angulo: angulo, cor: aparencia.cor, tamanho: aparencia.tamanho });	// Guarda o planeta (as órbitas se revezam, como na miniatura)
-	}
-	// Planetas da mesma órbita giram na mesma velocidade e nunca se afastam; por isso são espalhados por igual, a partir do primeiro (o primeiro de cada órbita continua onde estava na miniatura)
-	for (let o = 0; o < quantidadeAneis; o++) {	// Para cada órbita
-		const daOrbita = planetas.filter(function (planeta) { return planeta.orbita === o; });	// Planetas que estão nesta órbita
-		daOrbita.forEach(function (planeta, j) {	// Para cada planeta da órbita
-			planeta.angulo = daOrbita[0].angulo + 2 * Math.PI * j / daOrbita.length;	// Ângulo do primeiro mais a parte que cabe a ele da volta inteira
-		});
-	}
+	// Órbita, cor, tamanho e ângulo inicial de cada planeta, todos vindos da vaga (planetas da mesma órbita ficam sempre a 90° ou mais um do outro, então não precisam ser espalhados)
+	const planetas = desenhados.map(function (planeta) {				// Para cada planeta, na mesma ordem da lista recebida
+		const aparencia = aparenciaDaVaga(planeta.vaga);				// Cor e tamanho da vaga
+		return { vaga: planeta.vaga, orbita: posicaoDaVaga(planeta.vaga).orbita, angulo: anguloDaVaga(partida, planeta.vaga), cor: aparencia.cor, tamanho: aparencia.tamanho };	// Guarda o planeta
+	});
 	return { corEstrela: corEstrela, inclinacao: inclinacao, raios: raios, planetas: planetas };	// Devolve tudo junto
 }
 
@@ -149,7 +139,7 @@ function renderizarPlanetas(sistema) {
 	const pinturas = [];												// Funções que pintam as texturas da estrela e dos planetas (rodam depois, uma por vez)
 
 	const planetas = listarPlanetas(sistema.id);						// Anotações deste sistema (função do dados.js)
-	const desenhados = planetas.slice(0, MAX_PLANETAS);					// Só os primeiros planetas ganham órbita (MAX_PLANETAS vem do sistemas.js)
+	const desenhados = planetasDesenhados(planetas);					// Só os planetas das vagas 1 a MAX_PLANETAS ganham órbita, na ordem das vagas (funções do sistemas.js)
 	const g = parametrosDoSistema(sistema, desenhados);					// Aparência dos planetas, inclinação e raios das órbitas
 	const radianos = g.inclinacao * Math.PI / 180;						// Inclinação em radianos
 	const cosseno = Math.cos(radianos);									// Cosseno da inclinação
@@ -209,7 +199,7 @@ function renderizarPlanetas(sistema) {
 		const p = g.planetas[i];										// Cor, tamanho e ângulo inicial sorteados
 		const raio = p.tamanho * ESCALA_PLANETA;						// Raio do planeta na tela
 		const raioOrbita = g.raios[p.orbita];							// Raio horizontal da órbita deste planeta
-		const desenho = criarPlanetaSvg(planeta.id, p.cor, raio);		// Planeta em SVG: esfera de base, textura, anéis e contorno de foco (função do planetas.js)
+		const desenho = criarPlanetaSvg("vaga-" + p.vaga, p.cor, raio);	// Planeta em SVG: esfera de base, textura, anéis e contorno de foco (função do planetas.js); a semente dos detalhes é a vaga, então o planeta de cada vaga é igual em qualquer sistema
 		desenho.defs.forEach(function (definicao) { definicoes.appendChild(definicao); });	// Guarda os degradês e recortes do planeta nas definições
 		pinturas.push(desenho.pintar);									// A textura é pintada depois, um planeta por vez (assim a tela não trava)
 
