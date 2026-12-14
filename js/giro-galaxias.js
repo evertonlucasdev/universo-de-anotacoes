@@ -1,4 +1,4 @@
-/* Giro lento das galáxias: no Universo, os braços e as estrelinhas de cada miniatura giram devagar em volta do núcleo; na tela da galáxia, a galáxia grande gira junto com os sistemas que estão sobre os braços. Cada galáxia tem um só ângulo, usado nas duas telas (usa util.js, espiral.js, fundo.js e sistemas.js; quem liga e desliga é o navegacao.js) */
+/* Giro lento das galáxias: no Universo, os braços e as estrelinhas de cada miniatura giram devagar em volta do núcleo; na tela da galáxia, a galáxia grande gira junto com os sistemas que estão sobre os braços. Cada galáxia tem um só ângulo, usado nas duas telas (usa util.js, espiral.js, fundo.js, sistemas.js e cartoes-galaxia.js; quem liga e desliga é o navegacao.js) */
 
 /* ---------- Constantes ---------- */
 const GG_PERIODO_MINIMO = 300;											// Volta completa da galáxia mais rápida, em segundos (5 minutos)
@@ -9,7 +9,7 @@ const GG_INTERVALO = 100;												// No Universo, tempo mínimo entre duas at
 const registrosDeGiro = new Map();										// Um registro por galáxia (id, ângulo e velocidade); o mesmo ângulo vale para a miniatura e para a galáxia grande
 let miniaturasDoGiro = [];												// Miniaturas do Universo: o registro da galáxia e o grupo do desenho que gira
 let galaxiaGrandeDoGiro = null;											// Galáxia grande mostrada agora: registro, jeito, geometria e os sistemas (grupo e ponto de origem de cada um)
-let sistemaEmFocoNoGiro = false;										// Verdadeiro enquanto o mouse ou o teclado está num sistema (o giro espera, para o cartão de dica e o clique não escaparem)
+let sistemaEmFocoNoGiro = false;										// Verdadeiro enquanto o mouse ou o teclado está num sistema ou no cartão dele (o giro espera, para os dois ficarem parados e o clique acertar)
 let quadroGiro = null;													// Pedido de quadro em andamento (null se o giro está parado)
 let ultimaAtualizacaoGiro = 0;											// Hora da última atualização do giro (0 se acabou de começar)
 
@@ -94,7 +94,8 @@ function prepararGiroDaGalaxiaGrande(galaxia) {
 	Array.from(camadaSistemas.children).forEach(function (grupo) {
 		const partes = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/.exec(grupo.getAttribute("transform") || "");	// Lê os dois números do translate
 		if (!partes) return;											// Sem translate: não é um sistema
-		sistemas.push({ grupo: grupo, x: Number(partes[1]), y: Number(partes[2]) });	// Guarda o grupo e o ponto original
+		const link = grupo.querySelector("a.sistema");					// Link do sistema (traz o id dele)
+		sistemas.push({ grupo: grupo, x: Number(partes[1]), y: Number(partes[2]), id: link ? link.getAttribute("data-sistema-id") : null, xAtual: undefined, yAtual: undefined });	// Guarda o grupo, o ponto original, o id e (depois) o ponto de agora, que os cartões fixos leem
 	});
 	galaxiaGrandeDoGiro = { registro: registroDoGiro(galaxia.id), p: p, geo: geo, sistemas: sistemas };	// Guarda tudo
 	canvasGalaxia.style.transformOrigin = `${(geo.cx / LARGURA_MAPA * 100).toFixed(3)}% ${(geo.cy / ALTURA_MAPA * 100).toFixed(3)}%`;	// O canvas gira em volta do centro da galáxia (o canvas cobre o mapa todo)
@@ -113,8 +114,11 @@ function aplicarGiroDaGalaxiaGrande() {
 	g.sistemas.forEach(function (s) {
 		const dx = s.x - g.geo.cx;										// Distância horizontal até o centro
 		const dy = s.y - g.geo.cy;										// Distância vertical até o centro
-		s.grupo.setAttribute("transform", `translate(${(g.geo.cx + m[0] * dx + m[1] * dy).toFixed(2)} ${(g.geo.cy + m[2] * dx + m[3] * dy).toFixed(2)})`);	// Novo ponto do sistema
+		s.xAtual = g.geo.cx + m[0] * dx + m[1] * dy;					// Ponto de agora do sistema, na horizontal (os cartões fixos leem este número)
+		s.yAtual = g.geo.cy + m[2] * dx + m[3] * dy;					// Ponto de agora do sistema, na vertical
+		s.grupo.setAttribute("transform", `translate(${s.xAtual.toFixed(2)} ${s.yAtual.toFixed(2)})`);	// Move o sistema para o novo ponto
 	});
+	atualizarCartoesDaGalaxia();										// Os cartões fixos e as retas acompanham os sistemas (função do cartoes-galaxia.js)
 }
 
 /* ---------- Giro ---------- */
@@ -162,20 +166,24 @@ function controlarGiroDasGalaxias() {
 document.addEventListener("visibilitychange", controlarGiroDasGalaxias);	// Ao trocar de aba, para ou retoma o giro (não gasta processador à toa)
 
 /* ---------- Sistema em foco: o giro espera ---------- */
-// Mouse ou teclado chegou num sistema: o giro espera (assim o cartão de dica fica embaixo dele e o clique acerta)
+// Mouse ou teclado chegou num sistema ou no cartão dele: o giro espera (assim os dois ficam parados e o clique acerta)
 function aoEntrarNoSistemaDoGiro(evento) {
-	if (evento.target.closest("a.sistema")) sistemaEmFocoNoGiro = true;	// Liga a espera
+	if (evento.target.closest("[data-sistema-id]")) sistemaEmFocoNoGiro = true;	// Liga a espera (o sistema e o cartão dele têm o atributo data-sistema-id)
 }
 
-// Mouse ou teclado saiu de um sistema: o giro volta (a menos que só tenha passado de uma parte do sistema para outra)
+// Mouse ou teclado saiu de um sistema ou do cartão dele: o giro volta (a menos que só tenha passado do sistema para o cartão dele, ou o contrário, ou de uma parte do sistema para outra)
 function aoSairDoSistemaDoGiro(evento) {
-	const link = evento.target.closest("a.sistema");					// Sistema que ficou para trás (ou null)
-	if (!link) return;													// Não era um sistema: ignora
-	if (evento.relatedTarget instanceof Element && link.contains(evento.relatedTarget)) return;	// Continua dentro do mesmo sistema: mantém a espera
+	const alvo = evento.target.closest("[data-sistema-id]");			// Sistema ou cartão que ficou para trás (ou null)
+	if (!alvo) return;													// Não era um sistema nem um cartão: ignora
+	const destino = evento.relatedTarget instanceof Element ? evento.relatedTarget.closest("[data-sistema-id]") : null;	// Sistema ou cartão para onde o mouse (ou o foco) foi (ou null)
+	if (destino && destino.getAttribute("data-sistema-id") === alvo.getAttribute("data-sistema-id")) return;	// Continua no mesmo sistema (ou no cartão dele): mantém a espera
 	sistemaEmFocoNoGiro = false;										// Saiu de verdade: o giro volta
 }
 
-camadaSistemas.addEventListener("pointerover", aoEntrarNoSistemaDoGiro);	// Mouse entrou (camadaSistemas vem do sistemas.js)
-camadaSistemas.addEventListener("pointerout", aoSairDoSistemaDoGiro);	// Mouse saiu
-camadaSistemas.addEventListener("focusin", aoEntrarNoSistemaDoGiro);	// Teclado chegou
-camadaSistemas.addEventListener("focusout", aoSairDoSistemaDoGiro);		// Teclado saiu
+// Os mesmos ouvintes nas duas camadas (camadaSistemas vem do sistemas.js e camadaCartoesGalaxia, do cartoes-galaxia.js)
+[camadaSistemas, camadaCartoesGalaxia].forEach(function (camada) {
+	camada.addEventListener("pointerover", aoEntrarNoSistemaDoGiro);	// Mouse entrou
+	camada.addEventListener("pointerout", aoSairDoSistemaDoGiro);		// Mouse saiu
+	camada.addEventListener("focusin", aoEntrarNoSistemaDoGiro);		// Teclado chegou
+	camada.addEventListener("focusout", aoSairDoSistemaDoGiro);			// Teclado saiu
+});

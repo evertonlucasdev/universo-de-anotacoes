@@ -89,9 +89,9 @@ function esGerarTextura(cor, id, lado) {
 }
 
 /* ---------- Montagem ---------- */
-// Função que cria a imagem da estrela. Devolve { imagem, pintar }: imagem é o elemento <image> (centrado em 0, 0) para pôr no grupo da estrela; pintar gera a textura (leva algumas dezenas de milissegundos, por isso é chamada à parte, na fila de pintura) e a mostra
-function criarEstrelaSvg(id, cor, raio) {
-	const lado = Math.min(ES_LADO_MAXIMO, Math.max(ES_LADO_MINIMO, Math.round(2 * raio * ES_PIXELS_POR_UNIDADE)));	// Lado da imagem em pixels, de acordo com o tamanho da estrela
+// Função que cria a imagem da estrela. Devolve { imagem, pintar }: imagem é o elemento <image> (centrado em 0, 0) para pôr no grupo da estrela; pintar gera a textura (leva algumas dezenas de milissegundos, por isso é chamada à parte, na fila de pintura) e a mostra; "ladoPedido" (opcional) é o lado da imagem em pixels
+function criarEstrelaSvg(id, cor, raio, ladoPedido) {
+	const lado = ladoPedido || Math.min(ES_LADO_MAXIMO, Math.max(ES_LADO_MINIMO, Math.round(2 * raio * ES_PIXELS_POR_UNIDADE)));	// Lado da imagem em pixels: o pedido por quem chama (a miniatura da galáxia usa uma imagem pequena) ou, sem pedido, o que combina com o tamanho da estrela
 	const imagem = elementoSvg("image", { class: "textura", x: plN(-raio), y: plN(-raio), width: plN(2 * raio), height: plN(2 * raio), "pointer-events": "none", "aria-hidden": "true" });	// <image> que ainda não tem endereço
 	const chave = `estrela|${id}|${cor}|${lado}`;						// Identifica esta textura no cache (o mesmo dos planetas)
 	// Põe o endereço na imagem e a mostra

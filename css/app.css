@@ -290,9 +290,10 @@ html.carregando body > * {
 	transition: opacity 0.25s;			/* Muda suavemente de opacidade */
 }
 
-/* Brilho no máximo quando o mouse está sobre o sistema ou o teclado está nele */
+/* Brilho no máximo quando o mouse está sobre o sistema ou sobre o cartão dele, ou quando o teclado está nele (a classe em-destaque vem do cartoes-galaxia.js) */
 .sistema:hover .brilho,
-.sistema:focus-visible .brilho {
+.sistema:focus-visible .brilho,
+.sistema.em-destaque .brilho {
 	opacity: 1;							/* Brilho total */
 }
 
@@ -305,10 +306,23 @@ html.carregando body > * {
 	transition: stroke-opacity 0.25s;	/* Muda suavemente de opacidade */
 }
 
-/* Órbitas mais visíveis quando o mouse está sobre o sistema ou o teclado está nele */
+/* Órbitas mais visíveis quando o mouse está sobre o sistema ou sobre o cartão dele, ou quando o teclado está nele */
 .sistema:hover .orbita,
-.sistema:focus-visible .orbita {
+.sistema:focus-visible .orbita,
+.sistema.em-destaque .orbita {
 	stroke-opacity: 0.8;				/* Linha mais forte */
+}
+
+/* Textura da estrela da miniatura: aparece devagar quando fica pronta (ela é pintada por script, uma por vez, logo depois de a galáxia abrir) */
+.sistema .textura {
+	opacity: 0;							/* Invisível até a pintura terminar (antes dela, aparece só o degradê da esfera) */
+	transition: opacity 0.4s ease;		/* Aparece suavemente */
+	pointer-events: none;				/* Não recebe o mouse (quem recebe é a área invisível) */
+}
+
+/* Textura da estrela da miniatura pronta */
+.sistema .textura.pronta {
+	opacity: 1;							/* Visível */
 }
 
 /* ---------- Sistema solar (tela grande) ---------- */
@@ -506,6 +520,52 @@ body.em-transicao .cartao-planeta {
 	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);	/* Sombra para o texto ler bem sobre o vidro */
 }
 
+/* Cartões fixos da tela da galáxia: um pouco mais estreitos que os do Universo, para caberem entre os sistemas (nomes maiores terminam com "…"; o nome inteiro aparece na dica do cartão) */
+#cartoes-galaxia .cartao {
+	max-width: 190px;					/* Largura máxima do cartão de um sistema */
+}
+
+/* Retas que ligam cada cartão ao sistema dele: um <svg> do tamanho da janela, por baixo dos cartões (o cartoes-galaxia.js escreve as medidas, em pixels da janela) */
+.retas-galaxia {
+	position: absolute;					/* Solto na camada dos cartões */
+	inset: 0;							/* Cobre a janela toda */
+	width: 100%;						/* Largura total da janela */
+	height: 100%;						/* Altura total da janela */
+	overflow: visible;					/* Nada é cortado */
+	pointer-events: none;				/* Cliques atravessam as retas */
+}
+
+/* Cada reta: uma linha branca fina e discreta */
+.reta {
+	stroke: #fff;						/* Linha branca */
+	stroke-opacity: 0.4;				/* Meio transparente em repouso */
+	stroke-width: 1;					/* Fina: um pixel */
+	stroke-linecap: round;				/* Pontas arredondadas */
+	transition: stroke-opacity 0.25s;	/* Muda suavemente de opacidade */
+}
+
+/* Reta mais forte quando o mouse está no sistema ou no cartão, ou quando o teclado está no sistema */
+.reta.em-destaque {
+	stroke-opacity: 0.85;				/* Linha mais forte */
+}
+
+/* Galáxia cheia (13 sistemas ou mais): cartões menores, para sobrar espaço entre os sistemas (a classe "compacta" vem do cartoes-galaxia.js) */
+#cartoes-galaxia.compacta .cartao {
+	max-width: 150px;					/* Largura máxima menor */
+	padding: 3px 10px 4px;				/* Menos espaço interno */
+	border-radius: 10px;				/* Cantos um pouco menores */
+}
+
+/* Nome menor no cartão compacto */
+#cartoes-galaxia.compacta .cartao-nome {
+	font-size: 12px;					/* Tamanho do nome */
+}
+
+/* Detalhe menor no cartão compacto */
+#cartoes-galaxia.compacta .cartao-detalhe {
+	font-size: 10.5px;					/* Tamanho do detalhe */
+}
+
 /* Fade de entrada do cartão (só a opacidade: o "transform" é usado para posicionar) */
 @keyframes cartao-aparece {
 	from {
@@ -514,7 +574,8 @@ body.em-transicao .cartao-planeta {
 }
 
 /* Com as animações desligadas (botão "Animações"), os cartões aparecem e mudam na hora */
-body.sem-animacoes .cartao {
+body.sem-animacoes .cartao,
+body.sem-animacoes .reta {
 	animation: none;					/* Sem fade de entrada */
 	transition: none;					/* Sem transições de destaque */
 }
@@ -525,6 +586,8 @@ body.sem-animacoes .cartao {
 	.galaxia-mini .corpo,
 	.sistema .brilho,
 	.sistema .orbita,
+	.sistema .textura,
+	.reta,
 	.cartao {
 		transition: none;				/* Troca instantânea, sem animação */
 	}

@@ -120,7 +120,6 @@ function aplicarCena(destino) {
 	canvasNevoa.hidden = true;										// A poeira do zoom só existe durante o zoom
 	canvasPoeira.hidden = true;										// Os grãozinhos também
 	atualizarBotaoVoltar(destino);									// Botão de subir de nível
-	esconderCartaoDoSistema();										// O cartão de dica dos sistemas não atravessa uma troca de tela (função do sistemas.js)
 	// Título da aba do navegador: o nome do que está à mostra
 	if (destino === "universo") document.title = TITULO_UNIVERSO;	// Universo
 	if (destino === "galaxia") document.title = galaxiaMostrada.nome;	// Galáxia
@@ -170,7 +169,7 @@ function descreverZoom(origem, destino, galaxiaAntes) {
 		fundoFora: canvasEstrelas, fundoDentro: canvasFundoSistema,	// Fundos da janela
 		ponto: ponto,												// Onde a miniatura está na tela de fora
 		centro: CENTRO_SISTEMA,										// Onde fica o centro do sistema grande (constante do sistema.js)
-		escala: ESCALA_SISTEMA										// Quantas vezes o sistema cresce da miniatura até a versão grande (constante do sistema.js)
+		escala: ESCALA_SISTEMA / ESCALA_MINIATURA					// Quantas vezes o sistema cresce da miniatura até a versão grande: o sistema.js dá a escala em relação ao desenho base e a miniatura já aparece ampliada por ESCALA_MINIATURA (sistemas.js)
 	};
 }
 
@@ -339,6 +338,13 @@ camadaSistemas.addEventListener("click", function (evento) {		// Evento de cliqu
 	abrirSistema(link.getAttribute("data-sistema-id"));				// Abre o sistema com zoom
 });
 
+// Clique no cartão de um sistema: o mesmo que clicar no sistema (um único ouvinte para todos os cartões)
+camadaCartoesGalaxia.addEventListener("click", function (evento) {		// Evento de clique na camada dos cartões da galáxia (camadaCartoesGalaxia vem do cartoes-galaxia.js)
+	const cartao = evento.target.closest("[data-sistema-id]");			// Cartão clicado (ou null se o clique foi em outro lugar)
+	if (!cartao || !cliqueComum(evento)) return;						// Clique fora de um cartão ou com teclas especiais: ignora
+	abrirSistema(cartao.getAttribute("data-sistema-id"));				// Abre o sistema com zoom
+});
+
 // Quando o mouse (ou o teclado) fica um instante numa galáxia ou no cartão dela, já desenha a tela dela, para o clique ser instantâneo
 function agendarPreparoGalaxia(evento) {
 	const link = evento.target.closest("[data-galaxia-id]");		// Galáxia ou cartão sob o mouse (ou null)
@@ -358,7 +364,7 @@ camadaCartoesUniverso.addEventListener("pointerout", function () { clearTimeout(
 
 // O mesmo para os sistemas: o fundo de estrelas do sistema é desenhado antes do clique
 function agendarPreparoSistema(evento) {
-	const link = evento.target.closest("a.sistema");				// Link do sistema sob o mouse (ou null)
+	const link = evento.target.closest("[data-sistema-id]");		// Sistema ou cartão sob o mouse (ou null)
 	if (!link) return;												// Fora de um sistema: ignora
 	clearTimeout(esperaPreparo);									// Cancela a espera anterior
 	esperaPreparo = setTimeout(function () {						// Espera um pouco, para não desenhar à toa quando o mouse só passa
@@ -370,6 +376,8 @@ function agendarPreparoSistema(evento) {
 camadaSistemas.addEventListener("pointerover", agendarPreparoSistema);	// Mouse (ou dedo) entrou num sistema
 camadaSistemas.addEventListener("focusin", agendarPreparoSistema);		// Teclado chegou num sistema
 camadaSistemas.addEventListener("pointerout", function () { clearTimeout(esperaPreparo); });	// O mouse saiu: cancela a espera
+camadaCartoesGalaxia.addEventListener("pointerover", agendarPreparoSistema);	// Mouse entrou no cartão de um sistema
+camadaCartoesGalaxia.addEventListener("pointerout", function () { clearTimeout(esperaPreparo); });	// O mouse saiu do cartão: cancela a espera
 
 // Botão "←": volta pelo histórico em vez de abrir outra página
 linkVoltar.addEventListener("click", function (evento) {			// Evento de clique no botão
@@ -419,7 +427,7 @@ celularEmPe.addEventListener("change", function () {				// Evento disparado quan
 function reposicionarCartoes() {
 	posicionarCartoesDoUniverso();									// Cartões das galáxias (função do universo.js)
 	atualizarEscalaDosCartoes();									// Cartões dos planetas: voltam ao tamanho certo na tela (função do sistema.js)
-	esconderCartaoDoSistema();										// O cartão de dica ficaria fora do lugar: esconde (função do sistemas.js)
+	reposicionarCartoesDaGalaxia(false);								// Cartões dos sistemas da galáxia: medem e escolhem o lugar de novo (função do cartoes-galaxia.js)
 }
 
 // Quando a janela muda de tamanho, os cartões que andam em pixels são colocados de novo no lugar certo
@@ -432,7 +440,7 @@ document.body.addEventListener("scroll", function () {				// Evento disparado qu
 	quadroDaRolagem = requestAnimationFrame(function () {			// Pede para reposicionar no próximo quadro
 		quadroDaRolagem = 0;										// Libera para um novo pedido
 		posicionarCartoesDoUniverso();								// Cartões das galáxias andam junto com o palco (função do universo.js)
-		esconderCartaoDoSistema();									// O cartão de dica ficaria fora do lugar: esconde (função do sistemas.js)
+		reposicionarCartoesDaGalaxia(true);								// Cartões dos sistemas da galáxia andam junto com o palco (função do cartoes-galaxia.js)
 	});
 }, { passive: true });												// "passive": avisa o navegador que este ouvinte não segura a rolagem
 
