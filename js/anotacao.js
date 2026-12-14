@@ -1,4 +1,4 @@
-/* Página da anotação: mostra e edita o nome e o texto de um planeta, com salvamento automático (usa dados.js); o texto é escrito em Markdown e pode ser lido formatado (usa markdown.js) */
+/* Página da anotação: mostra e edita o nome e o texto de um planeta (a anotação principal) ou de uma nota dele, com salvamento automático (usa dados.js); o texto é escrito em Markdown e pode ser lido formatado (usa markdown.js); a barra lateral com as pastas e notas é do arvore.js */
 
 /* ---------- Elementos e constantes ---------- */
 const caminhoDaPagina = document.querySelector("#caminho");			// <nav> onde fica o caminho "Universo > Galáxia > Sistema > Anotação"
@@ -17,6 +17,8 @@ const botaoConfirmarApagar = document.querySelector("#confirmar-apagar-botao");	
 const botaoLer = document.querySelector("#modo-ler");					// Botão que mostra a anotação formatada
 const botaoEditar = document.querySelector("#modo-editar");				// Botão que mostra o campo de texto
 const campoLeitura = document.querySelector("#leitura");				// <div> com a anotação formatada (Markdown)
+const tituloDoApagar = document.querySelector("#dialogo-titulo");		// Pergunta da janelinha de apagar
+const restoDoApagar = document.querySelector("#dialogo-resto");			// Resto da frase da janelinha (o nome vem antes dele)
 const TITULO_DO_SITE = "Universo de Anotações";						// Final do título da aba do navegador
 const PAGINA_DO_UNIVERSO = "index.html";							// Endereço do Universo (a página principal)
 const ATRASO_SALVAR = 600;											// Milissegundos de pausa na digitação antes de salvar sozinho
@@ -24,11 +26,14 @@ const AVISO_NOME_VAZIO = "Nome vazio: continua valendo o nome anterior";	// Avis
 
 /* ---------- Estado ---------- */
 let destinoVoltar = PAGINA_DO_UNIVERSO;								// Para onde o botão "voltar" e a tecla Esc levam (o sistema da anotação, quando ele existe)
-let anotacaoId = null;												// Id da anotação aberta (null quando não há anotação para mostrar)
+let anotacaoId = null;													// Id do que está aberto no cartão: o planeta ou uma nota dele (null quando não há nada para mostrar)
 let nomeSalvo = "";													// Nome que está salvo no localStorage agora
 let textoSalvo = "";												// Texto que está salvo no localStorage agora
 let temporizadorSalvar = null;										// Temporizador do salvamento automático (null quando não há nenhum esperando)
 let modoAtual = "editar";												// Modo da página: "ler" (anotação formatada) ou "editar" (campo de texto)
+let planetaAbertoId = null;												// Id do planeta cuja página está aberta (a anotação principal; null se ele não existe)
+let tipoAtual = "planeta";												// O que está aberto no cartão: "planeta" (a anotação principal) ou "nota" (uma nota dentro do planeta)
+let alvoDoApagar = null;												// O que a janelinha vai apagar se o usuário confirmar: { tipo, id } (null quando ela está fechada)
 
 /* ---------- Consultas ---------- */
 // Função que acha a anotação com o id recebido e o lugar onde ela mora; devolve null se a anotação não existir
@@ -39,6 +44,28 @@ function buscarAnotacao(id) {
 	const sistema = dados.sistemas.find(function (s) { return s.id === planeta.sistemaId; }) || null;	// O sistema da anotação (ou null se ele sumiu)
 	const galaxia = sistema ? (dados.galaxias.find(function (g) { return g.id === sistema.galaxiaId; }) || null) : null;	// A galáxia do sistema (ou null)
 	return { planeta: planeta, sistema: sistema, galaxia: galaxia };	// Devolve a anotação e o lugar dela
+}
+
+// Função que acha uma nota do planeta aberto; devolve null se ela não existir ou for de outro planeta
+function buscarNota(id) {
+	const nota = carregar().notas.find(function (n) { return n.id === id; });	// A nota (função do dados.js)
+	return nota && nota.planetaId === planetaAbertoId ? nota : null;	// Só vale se for deste planeta
+}
+
+// Função que devolve como o item aberto (o planeta ou a nota) está salvo agora; null se ele não existir mais
+function buscarItemAberto() {
+	if (anotacaoId === null) return null;								// Nada aberto
+	if (tipoAtual === "nota") return buscarNota(anotacaoId);			// Uma nota está aberta: procura ela
+	const info = buscarAnotacao(anotacaoId);							// O planeta está aberto: procura ele
+	return info ? info.planeta : null;									// O planeta (ou null)
+}
+
+// Função que escreve o que há dentro de um planeta ou de uma pasta ("3 notas e 2 pastas"); devolve texto vazio se não há nada
+function descreverConteudo(conteudo) {
+	const partes = [];													// Pedaços da frase
+	if (conteudo.notas > 0) partes.push(conteudo.notas + (conteudo.notas === 1 ? " nota" : " notas"));	// Quantas notas
+	if (conteudo.pastas > 0) partes.push(conteudo.pastas + (conteudo.pastas === 1 ? " pasta" : " pastas"));	// Quantas pastas
+	return partes.join(" e ");											// Junta os pedaços
 }
 
 // Função que monta o endereço do Universo, da galáxia ou do sistema (o mesmo formato que o navegacao.js lê)
@@ -58,8 +85,8 @@ function formatarData(iso) {
 }
 
 /* ---------- Desenho ---------- */
-// Função que monta o caminho no topo: cada parte, menos a última, é um link
-function montarCaminho(info) {
+// Função que monta o caminho no topo: cada parte, menos a última, é um link; "nota" (opcional) é a nota aberta dentro do planeta e passa a ser a última parte
+function montarCaminho(info, nota) {
 	const itens = [{ texto: "Universo", href: PAGINA_DO_UNIVERSO }];	// Primeira parte: o Universo
 	// Se a galáxia existe, entra no caminho
 	if (info && info.galaxia) {
@@ -69,16 +96,25 @@ function montarCaminho(info) {
 	if (info && info.sistema && info.galaxia) {
 		itens.push({ texto: info.sistema.nome, href: enderecoDoMapa(info.galaxia.id, info.sistema.id) });	// Sistema
 	}
-	// A última parte é a própria anotação (sem link)
-	itens.push({ texto: info ? info.planeta.nome : "Anotação não encontrada", href: null });	// Anotação
+	// O planeta (a anotação principal): é a última parte quando ele mesmo está aberto e vira um link quando uma nota dele está aberta
+	if (info) {
+		itens.push({ texto: info.planeta.nome, href: nota ? "anotacao.html?planeta=" + encodeURIComponent(info.planeta.id) : null, planeta: true });	// Anotação principal
+	} else {
+		itens.push({ texto: "Anotação não encontrada", href: null });	// Aviso de que não existe
+	}
+	// A nota aberta é a última parte (sem link)
+	if (info && nota) {
+		itens.push({ texto: nota.nome, href: null });					// Nota
+	}
 
 	const lista = document.createElement("ol");							// Lista ordenada do caminho
-	itens.forEach(function (item) {	// Para cada parte do caminho
+	itens.forEach(function (item) {										// Para cada parte do caminho
 		const li = document.createElement("li");						// Item da lista
 		// Partes com destino viram links; a última é só texto
 		if (item.href) {
 			const link = document.createElement("a");					// Link para a parte
 			link.href = item.href;										// Destino
+			if (item.planeta) link.dataset.planeta = "1";				// Marca o link da anotação principal: o clique abre ela na própria página, sem recarregar
 			link.textContent = item.texto;								// Nome (textContent: texto seguro)
 			li.appendChild(link);										// Coloca o link no item
 		} else {
@@ -92,6 +128,14 @@ function montarCaminho(info) {
 	});
 	caminhoDaPagina.replaceChildren(lista);								// Troca o conteúdo do caminho pela lista nova
 }
+
+// Clique no link da anotação principal (no caminho): abre ela aqui mesmo, sem recarregar a página (com Ctrl, Shift ou o botão do meio, o navegador abre o link do jeito dele)
+caminhoDaPagina.addEventListener("click", function (evento) {			// Evento de clique no caminho
+	const link = evento.target.closest("a[data-planeta]");				// O link da anotação principal (ou null)
+	if (!link || evento.button !== 0 || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.metaKey) return;	// Outro link ou clique especial: o navegador cuida
+	evento.preventDefault();											// Impede o navegador de abrir o link por conta própria
+	abrirItem("planeta", planetaAbertoId);								// Abre a anotação principal
+});
 
 // Função que escreve as datas: sempre a de criação e, se a anotação já foi editada, também a de edição
 function escreverDatas(planeta) {
@@ -130,36 +174,92 @@ function mostrarNomeNaPagina(nome) {
 	}
 }
 
-// Função que mostra a anotação do id pedido na URL (ou o aviso de "não encontrada")
-function mostrarAnotacao() {
-	const id = new URLSearchParams(location.search).get("planeta");		// Id da anotação, vindo de ?planeta=
-	const info = id ? buscarAnotacao(id) : null;						// A anotação e o lugar dela (ou null)
-	montarCaminho(info);												// Caminho no topo (serve para os dois casos)
+// Função que troca os textos do cartão conforme o que está aberto: a anotação principal ou uma nota
+function ajustarTextosDoCartao(tipo) {
+	const nota = tipo === "nota";										// É uma nota?
+	campoNome.placeholder = nota ? "Nome da nota" : "Nome da anotação";	// Dica do campo do nome
+	campoNome.setAttribute("aria-label", nota ? "Nome da nota" : "Nome da anotação");	// Nome do campo para os leitores de tela
+	campoTexto.placeholder = nota ? "Escreva sua nota aqui…" : "Escreva sua anotação aqui…";	// Dica do campo do texto
+	campoTexto.setAttribute("aria-label", nota ? "Texto da nota" : "Texto da anotação");	// Nome do campo para os leitores de tela
+	botaoApagar.textContent = nota ? "Apagar nota" : "Apagar anotação";	// Texto do botão de apagar
+}
 
-	// Anotação que não existe: mostra o aviso
+// Função que põe na barra de endereço o planeta e a nota abertos (sem criar uma entrada no histórico): assim recarregar a página, ou copiar o endereço, mantém a nota aberta
+function atualizarEndereco(tipo, id) {
+	const endereco = location.pathname + "?planeta=" + encodeURIComponent(planetaAbertoId) + (tipo === "nota" ? "&nota=" + encodeURIComponent(id) : "");	// Endereço da página, com a nota se houver
+	if (location.pathname + location.search === endereco) return;		// Já é este: nada a fazer
+	// Alguns contextos não deixam mexer no endereço
+	try {
+		history.replaceState(history.state, "", endereco);				// Troca o endereço sem recarregar
+	} catch (erro) {
+		// Nada a fazer: a página funciona do mesmo jeito, só não guarda a nota no endereço
+	}
+}
+
+// Função que abre no cartão o planeta (a anotação principal) ou uma nota dele; "opcoes" (opcional): novo true leva o cursor ao nome, já selecionado (nota recém-criada), renomear true faz o mesmo (pedido de renomear), inicial true é a abertura da página
+function abrirItem(tipo, id, opcoes) {
+	const config = opcoes || {};										// Opções (vazias se não vieram)
+	if (anotacaoId !== null) salvarAgora();								// Salva o que estiver pendente do item que estava aberto
+	const info = planetaAbertoId ? buscarAnotacao(planetaAbertoId) : null;	// O planeta e o lugar dele
+	// O planeta sumiu (apagado em outra aba): recarrega para mostrar o aviso de "não encontrada"
 	if (!info) {
+		anotacaoId = null;												// Desliga o salvamento (não há mais o que salvar)
+		location.reload();												// Recarrega a página
+		return;															// Nada mais a fazer
+	}
+	const nota = tipo === "nota" ? buscarNota(id) : null;				// A nota pedida (ou null)
+	const item = nota || info.planeta;									// O que vai para o cartão (se a nota não existir mais, abre a anotação principal)
+	tipoAtual = nota ? "nota" : "planeta";								// O que está aberto agora
+	anotacaoId = item.id;												// Guarda qual item está aberto
+	nomeSalvo = item.nome;												// Nome que está salvo
+	textoSalvo = item.texto || "";										// Texto que está salvo (vazio se não houver)
+	campoNome.value = nomeSalvo;										// Nome no campo
+	campoTexto.value = textoSalvo;										// Texto no campo
+	escreverDatas(item);												// Datas
+	mostrarEstado("");													// Sem aviso do item anterior
+	ajustarTextosDoCartao(tipoAtual);									// Dicas e botão de apagar conforme o item
+	definirModo(textoSalvo.trim() === "" ? "editar" : "ler", false);	// Item com texto abre para ler (formatado); item vazio abre para escrever
+	cartaoAnotacao.hidden = false;										// Cartão visível (só visível dá para medir a altura dos campos)
+	ajustarAltura(campoNome);											// Campo do nome do tamanho do nome
+	ajustarAltura(campoTexto);											// Campo do texto do tamanho do texto
+	montarCaminho(info, nota);											// Caminho no topo (com a nota, se for o caso)
+	mostrarNomeNaPagina(item.nome);										// Título da aba, nome do título da página para os leitores de tela e última parte do caminho
+	atualizarEndereco(tipoAtual, item.id);								// Endereço com a nota aberta
+	selecionarNaArvore(tipoAtual, item.id, config.inicial === true);	// A barra lateral marca o item aberto (função do arvore.js)
+	if (!config.inicial) window.scrollTo(0, 0);							// Outro item aberto: começa do alto da página
+	// Nota recém-criada (ou pedido de renomear): o cursor vai para o nome, já selecionado, para o usuário só digitar por cima
+	if (config.novo || config.renomear) {
+		campoNome.focus({ preventScroll: true });						// Foco no nome
+		campoNome.select();												// Seleciona o nome inteiro
+	}
+}
+
+// Função que monta a página a partir da URL: ?planeta= diz o planeta e ?nota= (opcional) diz a nota aberta dentro dele
+function mostrarAnotacao() {
+	const parametros = new URLSearchParams(location.search);			// Parâmetros do endereço
+	const id = parametros.get("planeta");								// Id do planeta, vindo de ?planeta=
+	const info = id ? buscarAnotacao(id) : null;						// O planeta e o lugar dele (ou null)
+
+	// Planeta que não existe: mostra o aviso
+	if (!info) {
+		montarCaminho(null, null);										// Caminho no topo
 		cartaoNaoEncontrada.hidden = false;								// Aviso visível
 		document.title = "Anotação não encontrada — " + TITULO_DO_SITE;	// Título da aba
 		destinoVoltar = PAGINA_DO_UNIVERSO;								// Esc leva ao Universo
 		return;															// Nada mais a fazer
 	}
 
-	// Anotação encontrada: coloca o nome e o texto nos campos (o .value nunca vira HTML)
-	anotacaoId = info.planeta.id;										// Guarda qual anotação está aberta
-	nomeSalvo = info.planeta.nome;										// Nome que está salvo
-	textoSalvo = info.planeta.texto || "";								// Texto que está salvo (vazio se não houver)
-	campoNome.value = nomeSalvo;										// Nome no campo
-	campoTexto.value = textoSalvo;										// Texto no campo
-	escreverDatas(info.planeta);										// Datas
-	definirModo(textoSalvo.trim() === "" ? "editar" : "ler", false);	// Anotação com texto abre para ler (formatada); anotação vazia abre para escrever
-	cartaoAnotacao.hidden = false;										// Cartão da anotação visível (só visível dá para medir a altura dos campos)
-	ajustarAltura(campoNome);											// Campo do nome do tamanho do nome
-	ajustarAltura(campoTexto);											// Campo do texto do tamanho do texto
-	document.title = info.planeta.nome + " — " + TITULO_DO_SITE;		// Título da aba: o nome da anotação
-	campoNome.closest("h1").setAttribute("aria-label", info.planeta.nome);	// Nome do título da página para os leitores de tela (o <h1> só tem o campo dentro dele)
+	// Planeta encontrado: guarda qual é e acerta o botão de voltar
+	planetaAbertoId = info.planeta.id;									// Guarda qual planeta está aberto
 	destinoVoltar = info.sistema && info.galaxia ? enderecoDoMapa(info.galaxia.id, info.sistema.id) : (info.galaxia ? enderecoDoMapa(info.galaxia.id, null) : PAGINA_DO_UNIVERSO);	// Volta ao sistema (ou à galáxia / ao Universo, se o sistema sumiu)
 	botaoVoltar.setAttribute("href", destinoVoltar);					// Destino real do link (vale também em nova aba)
 	botaoVoltar.textContent = info.sistema && info.galaxia ? "← Voltar ao sistema" : "← Voltar";	// Texto do botão
+
+	// Liga a barra lateral e abre a nota pedida na URL (ou, sem ela, a anotação principal)
+	iniciarArvore(planetaAbertoId, { abrir: abrirItem, apagar: pedirApagar, avisar: function (texto) { mostrarEstado(texto, true); } });	// Monta a barra lateral (função do arvore.js), que chama estas funções
+	const idDaNota = parametros.get("nota");							// Id da nota, vindo de ?nota= (ou null)
+	const nota = idDaNota ? buscarNota(idDaNota) : null;				// A nota (ou null se não houver ou não existir mais)
+	abrirItem(nota ? "nota" : "planeta", nota ? nota.id : info.planeta.id, { inicial: true });	// Abre a nota ou a anotação principal
 }
 
 /* ---------- Salvamento ---------- */
@@ -184,21 +284,23 @@ function salvarAgora() {
 	let atualizada = null;												// Anotação devolvida pelo dados.js depois de salvar
 	// O localStorage pode recusar o salvamento (por exemplo, se estiver cheio)
 	try {
-		atualizada = atualizarPlaneta(anotacaoId, nomeFinal, texto);	// Salva o nome e o texto (função do dados.js)
+		atualizada = tipoAtual === "nota" ? atualizarNota(anotacaoId, nomeFinal, texto) : atualizarPlaneta(anotacaoId, nomeFinal, texto);	// Salva o nome e o texto da nota ou da anotação (funções do dados.js)
 	} catch (erro) {
 		mostrarEstado("Não foi possível salvar (armazenamento cheio?)", true);	// Avisa o problema; o que foi digitado continua na tela
 		return;															// Tenta de novo na próxima alteração
 	}
-	// A anotação não existe mais (foi apagada em outra aba)
+	// O item não existe mais (foi apagado em outra aba)
 	if (!atualizada) {
-		mostrarEstado("Esta anotação foi apagada em outra aba; as alterações não foram salvas", true);	// Avisa o problema
+		mostrarEstado(tipoAtual === "nota" ? "Esta nota foi apagada em outra aba; as alterações não foram salvas" : "Esta anotação foi apagada em outra aba; as alterações não foram salvas", true);	// Avisa o problema
 		return;															// Nada foi salvo
 	}
 
+	const nomeMudou = atualizada.nome !== nomeSalvo;					// O nome salvo mudou?
 	nomeSalvo = atualizada.nome;										// Agora este é o nome salvo
 	textoSalvo = atualizada.texto;										// Agora este é o texto salvo
 	escreverDatas(atualizada);											// A data de edição mudou
 	mostrarNomeNaPagina(atualizada.nome);								// Título da aba e caminho com o nome novo
+	if (nomeMudou) atualizarArvore();									// O nome mudou: a barra lateral mostra o nome novo (e pode reordenar; função do arvore.js)
 	if (nomeVazio) mostrarEstado(AVISO_NOME_VAZIO, true);				// Texto salvo, mas o nome apagado não vale
 	else mostrarEstado("Salvo");										// Tudo certo
 }
@@ -385,11 +487,11 @@ document.fonts.ready.then(function () {									// Promessa que se cumpre quando
 	ajustarAltura(campoTexto);											// Campo do texto
 });
 
-// Se a página voltou do "cache de ida e volta" do navegador e a anotação mudou enquanto isso (por exemplo, em outra aba), recarrega
+// Se a página voltou do "cache de ida e volta" do navegador e o que está aberto mudou enquanto isso (por exemplo, em outra aba), recarrega
 window.addEventListener("pageshow", function (evento) {					// Evento disparado quando a página é mostrada
-	if (!evento.persisted || anotacaoId === null) return;				// Só importa para páginas vindas do cache e com anotação aberta
-	const info = buscarAnotacao(anotacaoId);							// Como a anotação está salva agora
-	if (!info || info.planeta.nome !== nomeSalvo || (info.planeta.texto || "") !== textoSalvo) location.reload();	// Diferente do que a tela mostra: recarrega
+	if (!evento.persisted || anotacaoId === null) return;				// Só importa para páginas vindas do cache e com algo aberto
+	const salvo = buscarItemAberto();									// Como o item aberto está salvo agora
+	if (!salvo || salvo.nome !== nomeSalvo || (salvo.texto || "") !== textoSalvo) location.reload();	// Diferente do que a tela mostra: recarrega
 });
 
 /* ---------- Voltar ---------- */
@@ -425,35 +527,86 @@ botaoVoltar.addEventListener("click", function (evento) {				// Evento de clique
 });
 
 /* ---------- Apagar ---------- */
-// Função que apaga a anotação aberta e volta ao sistema
-function apagarAnotacao() {
-	const id = anotacaoId;												// Id da anotação que será apagada
+// Função que confere se o que está aberto no cartão ainda existe; se foi apagado (por exemplo, em outra aba), abre a anotação principal e devolve true; senão devolve false
+function reabrirSeItemSumiu() {
+	if (buscarItemAberto() !== null) return false;						// Ainda existe: nada a fazer
 	clearTimeout(temporizadorSalvar);									// Cancela qualquer salvamento que estivesse esperando
 	temporizadorSalvar = null;											// Anota que não há mais temporizador
-	anotacaoId = null;													// Desliga o salvamento (senão ele recriaria a anotação ao sair da página)
+	anotacaoId = null;													// Desliga o salvamento (o item não existe mais; senão ele tentaria salvar de novo)
+	abrirItem("planeta", planetaAbertoId);								// Abre a anotação principal (a barra lateral é redesenhada junto)
+	return true;														// Avisa que reabriu
+}
+
+// Função que mostra, na janelinha de confirmação, o que será apagado (o planeta, uma nota ou uma pasta) e abre a janelinha
+function pedirApagar(tipo, id) {
+	salvarAgora();														// Salva o que estiver pendente (para a janelinha mostrar o nome de agora)
+	const dados = carregar();											// Tudo o que está salvo (função do dados.js)
+	const item = tipo === "pasta" ? dados.pastas.find(function (p) { return p.id === id; }) : (tipo === "nota" ? dados.notas.find(function (n) { return n.id === id; }) : dados.planetas.find(function (p) { return p.id === id; }));	// O que será apagado
+	// Uma nota ou pasta que já foi apagada (em outra aba) não tem o que perguntar: só mostra a barra lateral como está de verdade
+	if (!item && tipo !== "planeta") {
+		if (!reabrirSeItemSumiu()) atualizarArvore();					// Se era o item aberto, abre a anotação principal; senão só redesenha a barra lateral (função do arvore.js)
+		return;															// Nada mais a fazer
+	}
+	// A anotação já apagada em outra aba ainda pode ser "apagada": a pergunta usa o nome que está na tela e confirmar só volta ao sistema
+	const nomeDoItem = item ? item.nome : nomeSalvo;					// Nome para a pergunta
+	const dentro = tipo === "pasta" ? contarConteudoDaPasta(id) : (tipo === "planeta" ? contarConteudoDoPlaneta(id) : { pastas: 0, notas: 0 });	// O que há dentro (só o planeta e as pastas têm conteúdo; função do dados.js)
+	const conteudo = descreverConteudo(dentro);							// Frase com o que há dentro (vazia se não há nada)
+	alvoDoApagar = { tipo: tipo, id: id };								// Guarda o que a janelinha vai apagar
+	tituloDoApagar.textContent = tipo === "pasta" ? "Apagar esta pasta?" : (tipo === "nota" ? "Apagar esta nota?" : "Apagar esta anotação?");	// Pergunta (textContent: texto seguro)
+	dialogoNome.textContent = "“" + nomeDoItem + "”";					// Nome na pergunta (textContent: texto seguro)
+	restoDoApagar.textContent = " será apagada para sempre" + (conteudo ? ", junto com " + conteudo : "") + ". Não dá para desfazer.";	// Resto da frase, dizendo o que mais vai junto
+	dialogoApagar.showModal();											// Abre a janelinha, travando a página de trás (o foco vai para "Cancelar")
+}
+
+// Função que apaga o que a janelinha mostrou: o planeta leva de volta ao sistema (e as pastas e notas dele vão junto); uma nota ou pasta some da barra lateral e, se o que estava aberto sumiu junto, abre a anotação principal
+function apagarAlvo() {
+	const alvo = alvoDoApagar;											// O que será apagado
+	if (!alvo) return;													// Nada escolhido: nada a fazer
+	alvoDoApagar = null;												// Esta confirmação é usada uma vez só
+	// Apagar o planeta: é o que o botão "Apagar anotação" faz
+	if (alvo.tipo === "planeta") {
+		const idAberto = anotacaoId;									// Guarda o id aberto, para voltar atrás se a gravação falhar
+		clearTimeout(temporizadorSalvar);								// Cancela qualquer salvamento que estivesse esperando
+		temporizadorSalvar = null;										// Anota que não há mais temporizador
+		anotacaoId = null;												// Desliga o salvamento (senão ele recriaria a anotação ao sair da página)
+		// O localStorage pode recusar a gravação
+		try {
+			deletarPlaneta(alvo.id);									// Apaga a anotação, com as pastas e notas dela (função do dados.js)
+		} catch (erro) {
+			anotacaoId = idAberto;										// Não apagou: a anotação continua aberta e editável
+			dialogoApagar.close();										// Fecha a janelinha
+			mostrarEstado("Não foi possível apagar (armazenamento indisponível?)", true);	// Avisa o problema
+			return;														// Fica na página
+		}
+		dialogoApagar.close();											// Fecha a janelinha
+		voltar(true);													// Volta ao sistema (sem deixar a anotação apagada no histórico)
+		return;															// Nada mais a fazer
+	}
+	// Apagar uma nota ou uma pasta (com tudo o que há dentro dela)
 	// O localStorage pode recusar a gravação
 	try {
-		deletarPlaneta(id);												// Apaga a anotação (função do dados.js)
+		if (alvo.tipo === "pasta") deletarPasta(alvo.id);				// Apaga a pasta e o que há dentro dela (função do dados.js)
+		else deletarNota(alvo.id);										// Apaga a nota (função do dados.js)
 	} catch (erro) {
-		anotacaoId = id;												// Não apagou: a anotação continua aberta e editável
 		dialogoApagar.close();											// Fecha a janelinha
 		mostrarEstado("Não foi possível apagar (armazenamento indisponível?)", true);	// Avisa o problema
 		return;															// Fica na página
 	}
 	dialogoApagar.close();												// Fecha a janelinha
-	voltar(true);														// Volta ao sistema (sem deixar a anotação apagada no histórico)
+	// A nota aberta pode ter sido apagada (ela mesma ou a pasta dela): então abre a anotação principal; senão só redesenha a barra lateral
+	if (!reabrirSeItemSumiu()) atualizarArvore();						// Redesenha a barra lateral (função do arvore.js)
+	// O botão de onde a janelinha foi aberta (os três pontinhos do item apagado) sumiu: o foco não pode ficar perdido
+	if (document.activeElement === null || document.activeElement === document.body) focarNoPlanetaDaArvore();	// Foco na anotação principal da barra lateral (função do arvore.js)
 }
 
-// Botão "Apagar anotação": salva o que estiver pendente (para mostrar o nome atual) e abre a janelinha de confirmação
+// Botão "Apagar" do rodapé: pergunta se pode apagar o que está aberto (a anotação ou a nota)
 botaoApagar.addEventListener("click", function () {						// Evento de clique
-	salvarAgora();														// Salva o que estiver pendente
-	dialogoNome.textContent = "“" + nomeSalvo + "”";					// Nome da anotação na pergunta (textContent: texto seguro)
-	dialogoApagar.showModal();											// Abre a janelinha, travando a página de trás (o foco vai para "Cancelar")
+	pedirApagar(tipoAtual, anotacaoId);									// Abre a janelinha de confirmação
 });
 
 // Botão "Cancelar": fecha a janelinha sem apagar nada
 botaoCancelarApagar.addEventListener("click", function () {				// Evento de clique
-	dialogoApagar.close();												// Fecha a janelinha (o foco volta para o botão "Apagar anotação")
+	dialogoApagar.close();												// Fecha a janelinha (o foco volta para o botão de onde ela foi aberta)
 });
 
 // Clique no fundo escuro (fora do conteúdo): também cancela
@@ -461,8 +614,13 @@ dialogoApagar.addEventListener("click", function (evento) {				// Evento de cliq
 	if (evento.target === dialogoApagar) dialogoApagar.close();			// O alvo é a própria janelinha só quando o clique foi no fundo
 });
 
+// Quando a janelinha fecha (por qualquer motivo, até com Esc): esquece o que ela ia apagar
+dialogoApagar.addEventListener("close", function () {					// Evento disparado quando a janelinha fecha
+	alvoDoApagar = null;												// Nada mais a apagar
+});
+
 // Botão "Apagar" da janelinha: confirma
-botaoConfirmarApagar.addEventListener("click", apagarAnotacao);			// Evento de clique
+botaoConfirmarApagar.addEventListener("click", apagarAlvo);				// Evento de clique
 
 // Teclas da página: Esc sai do campo (ou, fora dos campos, volta) e Ctrl+S salva na hora
 document.addEventListener("keydown", function (evento) {				// Evento de tecla pressionada
@@ -473,7 +631,7 @@ document.addEventListener("keydown", function (evento) {				// Evento de tecla p
 		return;															// Nada mais a fazer
 	}
 	if (evento.key !== "Escape") return;								// As outras teclas seguem normalmente
-	if (dialogoApagar.open) return;										// Com a janelinha aberta, o Esc só a fecha (o navegador faz isso sozinho)
+	if (document.querySelector("dialog[open]")) return;					// Com alguma janelinha aberta, o Esc só a fecha (o navegador faz isso sozinho)
 	const ativo = document.activeElement;								// Elemento com o foco agora
 	// Esc no texto: volta a mostrar a anotação formatada (isso também salva); um segundo Esc volta ao sistema
 	if (ativo === campoTexto) {

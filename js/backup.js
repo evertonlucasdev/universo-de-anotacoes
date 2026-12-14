@@ -14,10 +14,11 @@ const previaAnotacoes = document.querySelector("#previa-anotacoes");			// Lista 
 const botaoCancelarImportacao = document.querySelector("#botao-cancelar-importacao");	// Botão "Cancelar" da prévia
 const botaoAplicarImportacao = document.querySelector("#botao-aplicar-importacao");		// Botão "Aplicar importação" da prévia
 const FORMATO_BACKUP = "anotaverso";											// Nome que identifica um arquivo deste app
-const VERSAO_BACKUP = 2;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número; a versão 2 acrescentou a vaga de cada anotação, e arquivos da versão 1 continuam aceitos)
+const VERSAO_BACKUP = 3;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número; a versão 2 acrescentou a vaga de cada anotação e a versão 3 acrescentou as pastas e as notas; arquivos das versões 1 e 2 continuam aceitos)
 const TAMANHO_MAXIMO_BACKUP = 20 * 1024 * 1024;									// Tamanho máximo do arquivo aceito (20 MB)
 const MAXIMO_ANOTACOES_NA_PREVIA = 10;											// Quantas anotações aparecem na lista da prévia
 const MAXIMO_TAMANHO_ID = 200;													// Tamanho máximo de um id aceito
+const TIPOS_DO_BACKUP = ["galaxias", "sistemas", "planetas", "pastas", "notas"];	// Os tipos de item do arquivo, em ordem (cada tipo só depende dos que vêm antes dele)
 
 /* ---------- Estado ---------- */
 let backupPendente = null;														// Conteúdo já validado do arquivo escolhido, esperando a confirmação (null quando não há)
@@ -38,7 +39,7 @@ function contar(quantidade, singular, plural) {
 // Função que atualiza a frase com a quantidade de itens guardados neste aparelho
 function mostrarResumoLocal() {
 	const dados = carregar();													// Tudo o que está salvo (função do dados.js)
-	resumoLocal.textContent = "Neste aparelho: " + contar(dados.galaxias.length, "galáxia", "galáxias") + ", " + contar(dados.sistemas.length, "sistema", "sistemas") + " e " + contar(dados.planetas.length, "anotação", "anotações") + ".";	// Frase com as três contagens
+	resumoLocal.textContent = "Neste aparelho: " + contar(dados.galaxias.length, "galáxia", "galáxias") + ", " + contar(dados.sistemas.length, "sistema", "sistemas") + ", " + contar(dados.planetas.length, "anotação", "anotações") + ", " + contar(dados.pastas.length, "pasta", "pastas") + " e " + contar(dados.notas.length, "nota", "notas") + ".";	// Frase com as cinco contagens
 }
 
 /* ---------- Exportar ---------- */
@@ -57,7 +58,7 @@ function montarArquivoDeBackup() {
 		app: FORMATO_BACKUP,													// Identifica o app
 		versao: VERSAO_BACKUP,													// Versão do formato
 		exportadoEm: new Date().toISOString(),									// Quando o backup foi feito
-		dados: { galaxias: dados.galaxias, sistemas: dados.sistemas, planetas: dados.planetas }	// Os dados em si
+		dados: { galaxias: dados.galaxias, sistemas: dados.sistemas, planetas: dados.planetas, pastas: dados.pastas, notas: dados.notas }	// Os dados em si
 	};
 }
 
@@ -112,6 +113,37 @@ function conferirVaga(valor) {
 	return Number.isSafeInteger(valor) && valor >= 1 ? valor : undefined;		// Só aceita número inteiro a partir de 1
 }
 
+// Função que confere um id que pode faltar: devolve null se ele não existir (ou vier vazio) e o id conferido se existir; serve para a pasta onde uma pasta ou uma nota está (sem ela, o item fica direto no anotação)
+function conferirIdOpcional(valor, onde) {
+	if (valor === undefined || valor === null || valor === "") return null;		// Sem id: direto na anotação
+	return conferirId(valor, onde);												// Com id: ele precisa ser válido
+}
+
+// Função que põe as pastas na ordem em que podem ser importadas: cada pasta depois da pasta onde ela está (quando as duas vêm no arquivo); pastas em ciclo ficam numa ordem qualquer (a importação as recusa)
+function ordenarPastasPorPai(pastas) {
+	const porId = new Map();													// Pastas do arquivo, achadas pelo id
+	pastas.forEach(function (pasta) { porId.set(pasta.id, pasta); });			// Preenche o mapa
+	const ordem = [];															// Resultado: as pastas em ordem
+	const feitas = new Set();													// Ids que já estão no resultado
+	const naSubida = new Set();													// Ids da subida em andamento (protege de ciclos)
+	pastas.forEach(function (inicio) {											// Para cada pasta do arquivo
+		const subida = [];														// A pasta e as de cima dela que ainda não estão no resultado
+		let atual = inicio;														// Pasta em que a subida está
+		while (atual && !feitas.has(atual.id) && !naSubida.has(atual.id)) {		// Enquanto houver pasta nova para anotar
+			subida.push(atual);													// Anota a pasta
+			naSubida.add(atual.id);												// Marca a passagem
+			atual = atual.paiId ? porId.get(atual.paiId) : null;				// Sobe para a pasta de cima (se ela vier no arquivo)
+		}
+		while (subida.length > 0) {												// Descendo de novo: a mais de cima entra primeiro
+			const pasta = subida.pop();											// Pasta que entra agora
+			naSubida.delete(pasta.id);											// Terminou a passagem
+			feitas.add(pasta.id);												// Agora ela está no resultado
+			ordem.push(pasta);													// Coloca a pasta
+		}
+	});
+	return ordem;																// Pastas em ordem
+}
+
 // Função que confere uma lista do arquivo, item por item, e devolve cópias limpas (só os campos conhecidos); "limpar" recebe o item e devolve a cópia
 function conferirLista(lista, nomeDoTipo, limpar) {
 	if (!Array.isArray(lista)) recusar("O arquivo não tem a lista de " + nomeDoTipo + ".");	// Sem lista: recusa
@@ -126,7 +158,7 @@ function conferirLista(lista, nomeDoTipo, limpar) {
 	});
 }
 
-// Função que lê o texto de um arquivo de backup e devolve { exportadoEm, galaxias, sistemas, planetas } já validados; lança erro se algo estiver errado
+// Função que lê o texto de um arquivo de backup e devolve { exportadoEm, galaxias, sistemas, planetas, pastas, notas } já validados; lança erro se algo estiver errado
 function validarBackup(texto) {
 	let bruto;																	// Conteúdo lido do arquivo
 	// O texto pode não ser um JSON válido
@@ -153,7 +185,16 @@ function validarBackup(texto) {
 		if (item.texto !== undefined && typeof item.texto !== "string") recusar(onde + ": texto inválido.");	// Texto que não é texto: recusa
 		return { id: conferirId(item.id, onde), sistemaId: conferirId(item.sistemaId, onde), nome: conferirNome(item.nome, onde), texto: item.texto || "", vaga: conferirVaga(item.vaga), criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
 	});
-	return { exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : "", galaxias: galaxias, sistemas: sistemas, planetas: planetas };	// Conteúdo validado
+	const listaDePastas = dados.pastas === undefined ? [] : dados.pastas;		// Arquivos das versões 1 e 2 não têm pastas
+	const listaDeNotas = dados.notas === undefined ? [] : dados.notas;			// Arquivos das versões 1 e 2 não têm notas
+	const pastas = ordenarPastasPorPai(conferirLista(listaDePastas, "pastas", function (item, onde) {	// Pastas (em ordem: cada pasta depois da pasta onde ela está)
+		return { id: conferirId(item.id, onde), planetaId: conferirId(item.planetaId, onde), paiId: conferirIdOpcional(item.paiId, onde), nome: conferirNome(item.nome, onde), criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
+	}));
+	const notas = conferirLista(listaDeNotas, "notas", function (item, onde) {	// Notas
+		if (item.texto !== undefined && typeof item.texto !== "string") recusar(onde + ": texto inválido.");	// Texto que não é texto: recusa
+		return { id: conferirId(item.id, onde), planetaId: conferirId(item.planetaId, onde), pastaId: conferirIdOpcional(item.pastaId, onde), nome: conferirNome(item.nome, onde), texto: item.texto || "", criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
+	});
+	return { exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : "", galaxias: galaxias, sistemas: sistemas, planetas: planetas, pastas: pastas, notas: notas };	// Conteúdo validado
 }
 
 /* ---------- Importar: comparação ---------- */
@@ -173,10 +214,12 @@ function classificarItem(doArquivo, doAparelho, campos) {
 
 // Função que compara o conteúdo do arquivo com os dados do aparelho e devolve o plano da importação (sem alterar nada)
 function calcularImportacao(dadosDoAparelho, backup) {
-	const tipos = [																// Os três tipos, em ordem (as galáxias vêm antes dos sistemas, que vêm antes das anotações)
-		{ chave: "galaxias", campos: ["nome"], pai: null },						// Galáxias não têm pai
-		{ chave: "sistemas", campos: ["nome", "galaxiaId"], pai: { campo: "galaxiaId", tipo: "galaxias" } },	// Sistema precisa da galáxia
-		{ chave: "planetas", campos: ["nome", "texto", "sistemaId"], pai: { campo: "sistemaId", tipo: "sistemas" } }	// Anotação precisa do sistema
+	const tipos = [																// Os cinco tipos, em ordem (cada tipo só depende dos que vêm antes: galáxia, sistema, anotação, pasta e nota)
+		{ chave: "galaxias", campos: ["nome"], pais: [] },						// Galáxias não têm pai
+		{ chave: "sistemas", campos: ["nome", "galaxiaId"], pais: [{ campo: "galaxiaId", tipo: "galaxias" }] },	// Sistema precisa da galáxia
+		{ chave: "planetas", campos: ["nome", "texto", "sistemaId"], pais: [{ campo: "sistemaId", tipo: "sistemas" }] },	// Anotação precisa do sistema
+		{ chave: "pastas", campos: ["nome", "planetaId", "paiId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "paiId", tipo: "pastas", opcional: true }] },	// Pasta precisa da anotação e, se estiver dentro de outra pasta, dessa pasta
+		{ chave: "notas", campos: ["nome", "texto", "planetaId", "pastaId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "pastaId", tipo: "pastas", opcional: true }] }	// Nota precisa da anotação e, se estiver dentro de uma pasta, dessa pasta
 	];
 	const plano = {};															// Resultado: uma entrada por tipo
 	const idsExistentes = {};													// Ids que existirão depois da importação, por tipo (os do aparelho mais os novos)
@@ -186,8 +229,13 @@ function calcularImportacao(dadosDoAparelho, backup) {
 		idsExistentes[tipo.chave] = new Set(doAparelho.keys());					// Começa com os ids do aparelho
 		plano[tipo.chave] = { novas: [], atualizadas: [], iguais: 0, semOrigem: 0, campos: tipo.campos };	// Resultado deste tipo
 		backup[tipo.chave].forEach(function (item) {							// Para cada item do arquivo
-			// O pai (galáxia ou sistema) precisa existir no aparelho ou entrar junto
-			if (tipo.pai && !idsExistentes[tipo.pai.tipo].has(item[tipo.pai.campo])) {
+			// Os pais (galáxia, sistema, anotação e pasta) precisam existir no aparelho ou entrar junto; só a pasta onde uma pasta ou uma nota está pode faltar (então o item fica direto na anotação)
+			const semPai = tipo.pais.some(function (pai) {						// Algum pai que falta?
+				const valor = item[pai.campo];									// Id do pai
+				if (pai.opcional && !valor) return false;						// Pai opcional que não foi informado: está tudo certo
+				return !idsExistentes[pai.tipo].has(valor);						// O pai precisa existir (no aparelho ou entrando junto)
+			});
+			if (semPai) {														// Sem pai: não entra
 				plano[tipo.chave].semOrigem++;									// Sem pai: não entra
 				return;															// Passa para o próximo
 			}
@@ -207,12 +255,12 @@ function calcularImportacao(dadosDoAparelho, backup) {
 
 // Função que diz se o plano tem alguma coisa a fazer
 function planoTemMudancas(plano) {
-	return ["galaxias", "sistemas", "planetas"].some(function (chave) { return plano[chave].novas.length + plano[chave].atualizadas.length > 0; });	// Algum tipo com itens novos ou atualizados
+	return TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length + plano[chave].atualizadas.length > 0; });	// Algum tipo com itens novos ou atualizados
 }
 
 // Função que aplica o plano aos dados do aparelho (altera o objeto recebido; quem chama salva)
 function aplicarPlano(dados, plano) {
-	["galaxias", "sistemas", "planetas"].forEach(function (chave) {			// Para cada tipo
+	TIPOS_DO_BACKUP.forEach(function (chave) {									// Para cada tipo
 		const porId = new Map();												// Itens do aparelho, achados pelo id
 		dados[chave].forEach(function (item) { porId.set(item.id, item); });	// Preenche o mapa
 		plano[chave].novas.forEach(function (item) { dados[chave].push(item); });	// Itens novos vão para o fim da lista (na ordem do arquivo)
@@ -257,14 +305,16 @@ function mostrarPrevia(plano, backup) {
 	escreverContagem("Galáxias", plano.galaxias);								// Linha das galáxias
 	escreverContagem("Sistemas", plano.sistemas);								// Linha dos sistemas
 	escreverContagem("Anotações", plano.planetas);								// Linha das anotações
+	escreverContagem("Pastas", plano.pastas);									// Linha das pastas
+	escreverContagem("Notas", plano.notas);										// Linha das notas
 
-	// Itens que não podem entrar porque falta a galáxia ou o sistema deles
-	const semOrigem = plano.sistemas.semOrigem + plano.planetas.semOrigem;		// Total de itens sem origem
+	// Itens que não podem entrar porque falta o lugar deles (a galáxia, o sistema, a anotação ou a pasta)
+	const semOrigem = plano.sistemas.semOrigem + plano.planetas.semOrigem + plano.pastas.semOrigem + plano.notas.semOrigem;	// Total de itens sem origem
 	previaIgnorados.hidden = semOrigem === 0;									// Só aparece se houver
-	if (semOrigem > 0) previaIgnorados.textContent = contar(semOrigem, "item será ignorado", "itens serão ignorados") + ", porque a galáxia ou o sistema deles não está no arquivo nem neste aparelho.";	// Texto do aviso
+	if (semOrigem > 0) previaIgnorados.textContent = contar(semOrigem, "item será ignorado", "itens serão ignorados") + ", porque o lugar deles (galáxia, sistema, anotação ou pasta) não está no arquivo nem neste aparelho.";	// Texto do aviso
 
-	// Lista de algumas anotações que entram ou mudam
-	const lista = plano.planetas.novas.map(function (p) { return { nome: p.nome, etiqueta: "nova" }; }).concat(plano.planetas.atualizadas.map(function (p) { return { nome: p.nome, etiqueta: "atualizada" }; }));	// Novas e atualizadas
+	// Lista de algumas anotações e notas que entram ou mudam
+	const lista = plano.planetas.novas.map(function (p) { return { nome: p.nome, etiqueta: "nova" }; }).concat(plano.planetas.atualizadas.map(function (p) { return { nome: p.nome, etiqueta: "atualizada" }; }), plano.notas.novas.map(function (n) { return { nome: n.nome, etiqueta: "nova" }; }), plano.notas.atualizadas.map(function (n) { return { nome: n.nome, etiqueta: "atualizada" }; }));	// Anotações e notas, novas e atualizadas
 	lista.slice(0, MAXIMO_ANOTACOES_NA_PREVIA).forEach(function (linha) {		// Só as primeiras
 		const li = document.createElement("li");								// Item da lista
 		const nome = document.createElement("span");							// Nome da anotação
@@ -333,6 +383,7 @@ function aplicarImportacao() {
 	const plano = calcularImportacao(dados, backupPendente);					// Plano com os dados de agora
 	aplicarPlano(dados, plano);													// Altera o objeto em memória
 	numerarVagas(dados);														// Dá vaga às anotações que vieram sem ela ou com vaga repetida (função do dados.js)
+	repararPastasENotas(dados);													// Acerta o lugar das pastas e das notas (juntar dois aparelhos pode formar um ciclo de pastas; função do dados.js)
 	// O localStorage pode recusar a gravação (por exemplo, se estiver cheio); como é uma gravação só, nada fica pela metade
 	try {
 		salvar(dados);															// Grava tudo de uma vez (função do dados.js)
@@ -342,8 +393,8 @@ function aplicarImportacao() {
 		return;																	// Para aqui
 	}
 	const resumo = [];															// Pedaços da mensagem final
-	if (plano.galaxias.novas.length + plano.sistemas.novas.length + plano.planetas.novas.length > 0) resumo.push(contar(plano.galaxias.novas.length, "galáxia nova", "galáxias novas") + ", " + contar(plano.sistemas.novas.length, "sistema novo", "sistemas novos") + " e " + contar(plano.planetas.novas.length, "anotação nova", "anotações novas"));	// O que entrou
-	const atualizadas = plano.galaxias.atualizadas.length + plano.sistemas.atualizadas.length + plano.planetas.atualizadas.length;	// Quantos itens foram atualizados
+	if (TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length > 0; })) resumo.push(contar(plano.galaxias.novas.length, "galáxia nova", "galáxias novas") + ", " + contar(plano.sistemas.novas.length, "sistema novo", "sistemas novos") + ", " + contar(plano.planetas.novas.length, "anotação nova", "anotações novas") + ", " + contar(plano.pastas.novas.length, "pasta nova", "pastas novas") + " e " + contar(plano.notas.novas.length, "nota nova", "notas novas"));	// O que entrou
+	const atualizadas = TIPOS_DO_BACKUP.reduce(function (soma, chave) { return soma + plano[chave].atualizadas.length; }, 0);	// Quantos itens foram atualizados
 	if (atualizadas > 0) resumo.push(contar(atualizadas, "item atualizado", "itens atualizados"));	// O que foi atualizado
 	limparPrevia();																// Esconde a prévia
 	mostrarResumoLocal();														// Atualiza as contagens deste aparelho

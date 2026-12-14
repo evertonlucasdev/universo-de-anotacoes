@@ -1,0 +1,392 @@
+/* Barra lateral da página da anotação: a árvore de pastas e notas do planeta e as janelinhas dela (o vidro, os botões e as janelinhas básicas vêm do anotacao.css, que é carregado antes) */
+
+/* ---------- Layout: barra lateral e cartão lado a lado ---------- */
+/* Com a barra lateral, a coluna da página fica mais larga: barra de 300px, espaço de 20px e cartão de até 860px */
+.pagina {
+	max-width: 1180px;					/* Largura máxima da coluna central */
+}
+
+/* Barra lateral e cartão da anotação em duas colunas; cada um tem a altura do próprio conteúdo */
+.area {
+	display: grid;						/* Duas colunas */
+	grid-template-columns: 300px minmax(0, 1fr);	/* Barra de 300px; o cartão fica com o resto (minmax(0, …) deixa textos compridos encolherem em vez de estourar a página) */
+	gap: 20px;							/* Espaço entre a barra e o cartão */
+	align-items: start;					/* Cada coluna tem a altura do próprio conteúdo (a barra não estica até o fim da anotação) */
+}
+
+/* O aviso de "não encontrada" fica fora da área e continua estreito e centralizado, como antes */
+#nao-encontrada {
+	max-width: 820px;					/* Largura máxima do aviso */
+	margin: 0 auto;						/* Centraliza */
+}
+
+/* ---------- Barra lateral ---------- */
+/* A barra acompanha a rolagem da página (não some quando a anotação é comprida) e rola por dentro se a árvore for grande */
+.barra-lateral {
+	box-sizing: border-box;				/* O espaço interno entra na altura máxima */
+	position: sticky;					/* Fica grudada no alto da janela ao rolar a página */
+	top: 16px;							/* Distância do alto da janela */
+	max-height: calc(100vh - 32px);		/* Nunca passa da altura da janela */
+	overflow-y: auto;					/* Se a árvore for grande, rola por dentro */
+	padding: 16px 12px 14px;			/* Espaço interno */
+	border-radius: 24px;				/* Cantos arredondados, como o cartão */
+}
+
+/* O atributo "hidden" esconde a barra (sem esta regra, o "display" dela mandaria mais que ele) */
+.barra-lateral[hidden],
+.barra-corpo[hidden] {
+	display: none;						/* Escondida de verdade */
+}
+
+/* Cabeçalho da barra: título à esquerda e, em telas estreitas, o botão de mostrar e ocultar à direita */
+.barra-topo {
+	display: flex;						/* Título e botão lado a lado */
+	align-items: center;				/* Alinha na altura */
+	justify-content: space-between;		/* Um em cada ponta */
+	gap: 8px;							/* Espaço entre os dois */
+	padding: 0 6px 10px;				/* Espaço em volta (mais embaixo) */
+}
+
+/* Título da barra: pequeno e discreto */
+.barra-titulo {
+	margin: 0;							/* Sem margem extra */
+	font-size: 14px;					/* Texto pequeno */
+	font-weight: 600;					/* Meio negrito */
+	letter-spacing: 0.04em;				/* Letras um pouco espaçadas */
+	text-transform: uppercase;			/* Em maiúsculas, como um rótulo */
+	color: rgb(255 255 255 / 0.75);		/* Branco apagado */
+}
+
+/* Botão "Mostrar / Ocultar": só aparece em telas estreitas (veja o fim do arquivo) */
+.barra-alternar {
+	display: none;						/* Escondido em telas largas */
+	padding: 6px 14px;					/* Espaço interno */
+	border: 1px solid rgb(255 255 255 / 0.2);	/* Borda sutil */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: transparent;			/* Sem fundo */
+	color: #fff;						/* Texto branco */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 14px;					/* Tamanho do texto */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+.barra-alternar:hover,
+.barra-alternar:focus-visible {
+	background: rgb(255 255 255 / 0.12);	/* Fundo mais claro ao passar o mouse ou focar */
+}
+
+/* Botões "+ Nota" e "+ Pasta": dividem a largura da barra */
+.barra-botoes {
+	display: flex;						/* Lado a lado */
+	gap: 8px;							/* Espaço entre os dois */
+	padding: 0 4px;						/* Alinha com as linhas da árvore */
+}
+.botao-barra {
+	flex: 1;							/* Cada um fica com metade da largura */
+	padding: 8px 10px;					/* Espaço interno */
+	border-radius: 14px;				/* Cantos arredondados */
+	color: #fff;						/* Texto branco */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 14px;					/* Tamanho do texto */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+.botao-barra:hover,
+.botao-barra:focus-visible {
+	background: linear-gradient(135deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.1));	/* Vidro mais claro, como os outros botões */
+}
+.botao-barra:disabled {
+	opacity: 0.45;						/* Apagado: não dá para usar agora */
+	cursor: not-allowed;				/* Cursor de "proibido" */
+}
+
+/* Frase que diz onde entram as novas notas e pastas */
+.barra-destino {
+	margin: 8px 6px 10px;				/* Espaço em volta */
+	font-size: 12.5px;					/* Texto pequeno */
+	line-height: 1.4;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.6);		/* Branco apagado */
+	overflow-wrap: anywhere;			/* Quebra nomes de pasta muito compridos */
+}
+
+/* ---------- A árvore ---------- */
+/* Listas da árvore: sem marcadores nem recuo (o recuo de cada nível é feito na linha) */
+.arvore,
+.arvore-filhos {
+	list-style: none;					/* Sem marcadores */
+	margin: 0;							/* Sem margem extra */
+	padding: 0;							/* Sem recuo padrão */
+}
+
+/* Linha de um item: o nome (que ocupa quase tudo) e os três pontinhos; o recuo cresce com o nível da pasta */
+.arvore-linha {
+	display: flex;						/* Nome e botão lado a lado */
+	align-items: center;				/* Alinha na altura */
+	gap: 2px;							/* Espaço mínimo entre os dois */
+	margin: 1px 0;						/* Espaço entre as linhas */
+	padding-left: calc(var(--nivel, 0) * 14px);	/* Um passo de recuo por nível (o JS escreve --nivel em cada linha) */
+	border-radius: 12px;				/* Cantos arredondados */
+}
+
+/* Nome do item (um link, ou um botão no caso das pastas): ícone e texto, com cara de linha de lista */
+.arvore-nome {
+	display: flex;						/* Ícone e texto lado a lado */
+	flex: 1;							/* Ocupa a largura que sobra */
+	align-items: center;				/* Alinha na altura */
+	gap: 7px;							/* Espaço entre o ícone e o texto */
+	box-sizing: border-box;				/* O espaço interno entra na altura */
+	min-width: 0;						/* Deixa o texto encolher (e ser cortado com "…") */
+	min-height: 34px;					/* Altura confortável da linha */
+	padding: 5px 8px;					/* Espaço interno */
+	border: 0;							/* Sem borda */
+	border-radius: 10px;				/* Cantos arredondados */
+	background: transparent;			/* Sem fundo */
+	color: #fff;						/* Texto branco */
+	font: inherit;						/* Mesma fonte do resto da página (botões não herdam sozinhos) */
+	font-size: 15px;					/* Tamanho do texto */
+	text-align: left;					/* Alinhado à esquerda */
+	text-decoration: none;				/* Sem sublinhado (links) */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+
+/* Nome mais claro ao passar o mouse; contorno visível ao focar pelo teclado */
+.arvore-nome:hover {
+	background: rgb(255 255 255 / 0.1);	/* Branco fraco */
+}
+.arvore-nome:focus-visible,
+.arvore-mais:focus-visible {
+	outline: 2px solid rgb(255 255 255 / 0.85);	/* Contorno branco bem visível */
+	outline-offset: -2px;				/* Por dentro da linha (a barra rola por dentro e cortaria um contorno de fora) */
+}
+
+/* O que está aberto no cartão ao lado: fundo de vidro mais claro */
+.arvore-nome[aria-current="page"] {
+	background: rgb(255 255 255 / 0.22);	/* Branco translúcido */
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);	/* Contorno fino por dentro */
+}
+
+/* Pasta onde entram as novas notas e pastas: uma barrinha à esquerda */
+.arvore-linha.destino .arvore-nome {
+	background: rgb(255 255 255 / 0.07);	/* Branco bem fraco */
+	box-shadow: inset 3px 0 0 rgb(255 255 255 / 0.6);	/* Barrinha branca à esquerda */
+}
+
+/* Nota: sem a seta das pastas, o texto é empurrado para alinhar com o das pastas */
+.arvore-nota .arvore-nome {
+	padding-left: 27px;					/* 8px do espaço interno + 14px da seta + 7px de espaço - 2px da margem da seta */
+}
+
+/* Texto do nome: uma linha só; nomes longos terminam em "…" (a dica mostra o nome inteiro) */
+.arvore-texto {
+	flex: 1;							/* Ocupa a largura que sobra */
+	min-width: 0;						/* Deixa o texto encolher */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+}
+
+/* Ícones: traço fino da cor do texto, sem preenchimento */
+.arvore-icone,
+.arvore-seta {
+	flex: none;							/* Não encolhe */
+	width: 18px;						/* Largura do ícone */
+	height: 18px;						/* Altura do ícone */
+	fill: none;							/* Sem preenchimento */
+	stroke: currentColor;				/* Traço da cor do texto */
+	stroke-width: 1.5;					/* Traço fino */
+	stroke-linecap: round;				/* Pontas arredondadas */
+	stroke-linejoin: round;				/* Cantos arredondados */
+	opacity: 0.85;						/* Um pouco apagado */
+}
+
+/* Seta da pasta: menor e girada para baixo quando a pasta está aberta */
+.arvore-seta {
+	width: 14px;						/* Largura da seta */
+	height: 14px;						/* Altura da seta */
+	margin-right: -2px;					/* Aproxima do ícone da pasta */
+	transition: transform 0.15s;		/* Gira suavemente */
+}
+.arvore-nome[aria-expanded="true"] .arvore-seta {
+	transform: rotate(90deg);			/* Aponta para baixo */
+}
+
+/* Três pontinhos: círculos preenchidos (o preenchimento vem daqui, porque o CSS manda mais que os atributos do desenho) */
+.arvore-pontos circle {
+	fill: currentColor;					/* Círculos cheios */
+	stroke: none;						/* Sem traço */
+}
+
+/* Botão dos três pontinhos: escondido até a linha receber o mouse ou o foco (em telas de toque, fica sempre à vista) */
+.arvore-mais {
+	display: flex;						/* Centraliza o ícone */
+	flex: none;							/* Não encolhe */
+	align-items: center;				/* Centraliza na altura */
+	justify-content: center;			/* Centraliza na largura */
+	width: 30px;						/* Largura do botão */
+	height: 30px;						/* Altura do botão */
+	padding: 0;							/* Sem espaço interno */
+	border: 0;							/* Sem borda */
+	border-radius: 9px;					/* Cantos arredondados */
+	background: transparent;			/* Sem fundo */
+	color: #fff;						/* Ícone branco */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+	opacity: 0;							/* Invisível por padrão */
+}
+.arvore-linha:hover .arvore-mais,
+.arvore-linha:focus-within .arvore-mais,
+.arvore-mais:focus-visible {
+	opacity: 1;							/* Visível com o mouse na linha ou o foco nela */
+}
+.arvore-mais:hover {
+	background: rgb(255 255 255 / 0.14);	/* Fundo claro ao passar o mouse */
+}
+@media (hover: none) {
+	.arvore-mais {
+		opacity: 0.8;					/* Sem mouse não há "passar por cima": o botão fica sempre à vista */
+	}
+}
+
+/* Dica da árvore vazia */
+.arvore-vazio {
+	margin: 8px 8px 4px;				/* Espaço em volta */
+	font-size: 13.5px;					/* Texto pequeno */
+	line-height: 1.45;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.55);		/* Branco apagado */
+}
+
+/* Telas de toque: linhas e botões ganham altura de uns 44px para dar para tocar */
+@media (pointer: coarse) {
+	.arvore-nome {
+		min-height: 44px;				/* Altura da área de toque */
+	}
+	.arvore-mais {
+		width: 44px;					/* Largura da área de toque */
+		height: 44px;					/* Altura da área de toque */
+	}
+	.botao-barra,
+	.barra-alternar,
+	#janela .botao {
+		min-height: 44px;				/* Altura da área de toque (inclui os botões da janelinha) */
+	}
+}
+
+/* ---------- Janelinha das pastas e notas ---------- */
+/* Botões de ação: um embaixo do outro, com o texto à esquerda */
+.janela-acoes {
+	display: grid;						/* Empilha os botões */
+	gap: 8px;							/* Espaço entre eles */
+	margin: 0 0 20px;					/* Espaço embaixo */
+}
+.janela-acao {
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	width: 100%;						/* Largura total */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 15px;					/* Tamanho do texto */
+	text-align: left;					/* Texto à esquerda */
+}
+.janela-acao:disabled,
+.janela-destino:disabled {
+	opacity: 0.45;						/* Apagado: não dá para usar */
+	cursor: not-allowed;				/* Cursor de "proibido" */
+}
+
+/* Campo do nome da pasta: caixa escura com borda fina (letra de 17px ou mais evita o zoom automático do celular) */
+.janela-rotulo {
+	display: block;						/* Numa linha só dele */
+	margin: 0 0 8px;					/* Espaço embaixo */
+	font-size: 14px;					/* Texto pequeno */
+	color: rgb(255 255 255 / 0.8);		/* Branco um pouco apagado */
+}
+.janela-campo {
+	display: block;						/* Numa linha só dele */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	width: 100%;						/* Largura total */
+	margin: 0 0 20px;					/* Espaço embaixo */
+	padding: 12px 14px;					/* Espaço interno */
+	border: 1px solid rgb(255 255 255 / 0.25);	/* Borda fina */
+	border-radius: 14px;				/* Cantos arredondados */
+	outline: none;						/* O destaque do foco é feito abaixo */
+	background: rgb(0 0 0 / 0.25);		/* Fundo escuro translúcido */
+	color: #fff;						/* Texto branco */
+	caret-color: #fff;					/* Cursor de digitação branco */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 17px;					/* Tamanho do texto */
+}
+.janela-campo:focus {
+	border-color: rgb(255 255 255 / 0.6);	/* Borda mais forte ao focar */
+	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35);	/* Contorno extra */
+}
+
+/* Aviso de problema da janelinha */
+.janela-erro {
+	margin: -8px 0 16px;				/* Cola no campo de cima */
+	font-size: 14px;					/* Texto pequeno */
+	color: #ffd9a0;						/* Âmbar suave, como os outros avisos da página */
+}
+.janela-erro[hidden] {
+	display: none;						/* Escondido de verdade */
+}
+
+/* Lista de lugares do "mover para…": rola por dentro se for comprida; o recuo de cada pasta vem do nível dela */
+.janela-destinos {
+	max-height: 45vh;					/* No máximo quase metade da janela */
+	margin: 0 0 20px;					/* Espaço embaixo */
+	padding: 0;							/* Sem recuo padrão */
+	overflow-y: auto;					/* Rola por dentro */
+	list-style: none;					/* Sem marcadores */
+}
+.janela-destino {
+	display: flex;						/* Nome e etiqueta lado a lado */
+	align-items: center;				/* Alinha na altura */
+	justify-content: space-between;		/* Nome na esquerda, etiqueta na direita */
+	gap: 12px;							/* Espaço entre os dois */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	width: 100%;						/* Largura total */
+	margin: 0 0 6px;					/* Espaço entre os lugares */
+	padding-left: calc(18px + var(--nivel, 0) * 16px);	/* Recuo pelo nível da pasta */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 15px;					/* Tamanho do texto */
+	text-align: left;					/* Texto à esquerda */
+}
+.janela-destino-nome {
+	min-width: 0;						/* Deixa o texto encolher */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+}
+.janela-destino-aqui {
+	flex: none;							/* Não encolhe */
+	font-size: 12.5px;					/* Texto pequeno */
+	color: rgb(255 255 255 / 0.7);		/* Branco apagado */
+}
+
+/* ---------- Telas estreitas e movimento ---------- */
+/* Telas estreitas: a barra vai para cima da anotação, vira uma caixa que abre e fecha e deixa de acompanhar a rolagem */
+@media (max-width: 860px) {
+	.area {
+		grid-template-columns: minmax(0, 1fr);	/* Uma coluna só */
+	}
+	.barra-lateral {
+		position: static;				/* Não acompanha a rolagem */
+		max-height: none;				/* Sem limite de altura (quem limita é o corpo da barra) */
+		overflow: visible;				/* Nada a rolar por fora */
+	}
+	.barra-alternar {
+		display: inline-block;			/* O botão de mostrar e ocultar aparece */
+	}
+	.barra-corpo {
+		max-height: 55vh;				/* A árvore aberta ocupa no máximo pouco mais da metade da janela */
+		overflow-y: auto;				/* E rola por dentro */
+	}
+	.barra-topo {
+		padding-bottom: 0;				/* Com a árvore fechada, o cabeçalho não precisa de espaço embaixo */
+	}
+	.barra-corpo:not([hidden]) {
+		margin-top: 10px;				/* Com a árvore aberta, separa do cabeçalho */
+	}
+}
+
+/* Quem pediu menos movimento no sistema: a seta das pastas gira sem transição */
+@media (prefers-reduced-motion: reduce) {
+	.arvore-seta {
+		transition: none;				/* Sem animação */
+	}
+}

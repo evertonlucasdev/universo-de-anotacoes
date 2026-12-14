@@ -1,11 +1,12 @@
 const CHAVE = "anotaverso";	// nome da "gaveta" no localStorage
+const PROFUNDIDADE_MAXIMA_DE_PASTAS = 6;	// quantas pastas, uma dentro da outra, cabem num planeta (a pasta que fica direto no planeta é a de nível 1)
 
 // Função para criar o objeto inicial, caso não exista nada salvo ainda
 function dadosVazios() {
-	return { galaxias: [], sistemas: [], planetas: [] };
+	return { galaxias: [], sistemas: [], planetas: [], pastas: [], notas: [] };
 }
 
-// Função para ler o objeto do localStorage, se não existir, retorna o objeto vazio (e confere as vagas dos planetas, ver numerarVagas)
+// Função para ler o objeto do localStorage, se não existir, retorna o objeto vazio (e confere as vagas dos planetas, ver numerarVagas, e o lugar das pastas e das notas, ver repararPastasENotas)
 function carregar() {
 	// Obtém o texto ou null, caso não exista nada salvo ainda, do localStorage
 	const texto = localStorage.getItem(CHAVE);
@@ -16,8 +17,13 @@ function carregar() {
 	// Transforma o texto em objeto
 	const dados = JSON.parse(texto);
 
-	// Se algum planeta ganhou ou trocou de vaga, grava a correção (acontece uma vez nos dados antigos e depois de importar um backup)
-	if (numerarVagas(dados)) {
+	// Dados salvos antes das pastas e das notas existirem não têm essas listas: cria as listas vazias (só na memória; elas vão para o localStorage na próxima gravação)
+	garantirListas(dados);
+
+	// Se algum planeta ganhou ou trocou de vaga, ou se alguma pasta ou nota estava fora do lugar, grava a correção (acontece uma vez nos dados antigos e depois de importar um backup)
+	const vagasMudaram = numerarVagas(dados);
+	const lugaresMudaram = repararPastasENotas(dados);
+	if (vagasMudaram || lugaresMudaram) {
 		// A gravação pode falhar (armazenamento cheio): então as vagas valem só nesta leitura, e a correção é tentada de novo na próxima
 		try {
 			salvar(dados);
@@ -222,7 +228,8 @@ function deletarGalaxia(galaxiaId) {
 	const dados = carregar();
 	// 1. Guarda os ids dos sistemas dessa galáxia ANTES de apagá-los
 	const idsSistemas = dados.sistemas.filter(s => s.galaxiaId === galaxiaId).map(s => s.id);
-	// 2. Remove os planetas desses sistemas
+	// 2. Remove os planetas desses sistemas (e as pastas e notas de dentro deles)
+	removerPastasENotasDosPlanetas(dados, dados.planetas.filter(p => idsSistemas.includes(p.sistemaId)).map(p => p.id));
 	dados.planetas = dados.planetas.filter(p => !idsSistemas.includes(p.sistemaId));
 	// 3. Remove os sistemas e, por último, a galáxia
 	dados.sistemas = dados.sistemas.filter(s => s.galaxiaId !== galaxiaId);
@@ -237,7 +244,8 @@ function deletarGalaxia(galaxiaId) {
 function deletarSistema(sistemaId) {
 	// Armazena o objeto do localStorage
 	const dados = carregar();
-	// Remove o sistema do array e todos os planetas relacionados
+	// Remove o sistema do array e todos os planetas relacionados (e as pastas e notas de dentro deles)
+	removerPastasENotasDosPlanetas(dados, dados.planetas.filter(p => p.sistemaId === sistemaId).map(p => p.id));
 	dados.sistemas = dados.sistemas.filter(s => s.id !== sistemaId);
 	dados.planetas = dados.planetas.filter(p => p.sistemaId !== sistemaId);
 	// Salva o objeto de volta no localStorage
@@ -250,10 +258,267 @@ function deletarSistema(sistemaId) {
 function deletarPlaneta(planetaId) {
 	// Armazena o objeto do localStorage
 	const dados = carregar();
-	// Remove o planeta do array
+	// Remove o planeta do array, junto com as pastas e as notas de dentro dele
+	removerPastasENotasDosPlanetas(dados, [planetaId]);
 	dados.planetas = dados.planetas.filter(p => p.id !== planetaId);
 	// Salva o objeto de volta no localStorage
 	salvar(dados);
 	
 	return true;
+}
+
+
+/* ---------- Pastas e notas de dentro de um planeta ---------- */
+// Cada planeta é uma anotação (o nome e o texto dele são a anotação principal) e pode ter também pastas e notas, como numa árvore de arquivos
+// Pasta: { id, planetaId, paiId, nome, criadoEm, atualizadoEm }, em que paiId é a pasta onde ela está (null: direto no planeta)
+// Nota: { id, planetaId, pastaId, nome, texto, criadoEm, atualizadoEm }, em que pastaId é a pasta onde ela está (null: direto no planeta)
+// Os dados antigos não têm essas listas: elas nascem vazias e as anotações de antes continuam exatamente como estavam
+
+// Função que garante que as listas de pastas e de notas existem (dados de antes delas existirem não as têm); altera só o objeto recebido, na memória
+function garantirListas(dados) {
+	if (!Array.isArray(dados.pastas)) dados.pastas = [];				// Sem lista de pastas: cria uma vazia
+	if (!Array.isArray(dados.notas)) dados.notas = [];					// Sem lista de notas: cria uma vazia
+}
+
+// Função que devolve o nome sem espaços nas pontas (um nome só de espaços vira texto vazio)
+function limparNome(nome) {
+	return String(nome === undefined || nome === null ? "" : nome).trim();	// Texto sem os espaços do começo e do fim
+}
+
+// Função que confere o lugar de cada pasta e de cada nota e conserta o que estiver errado: pasta ou nota que diz estar numa pasta que não existe (ou que é de outro planeta), pasta dentro dela mesma (ciclo) e pasta funda demais
+// O que não tem conserto simples volta para dentro do planeta, sem apagar nada
+// Altera o objeto recebido e devolve true se algo foi consertado (quem chama decide se grava)
+function repararPastasENotas(dados) {
+	let mudou = false;													// Vira true quando algo é consertado
+	const pastasPorId = new Map();										// Pastas achadas pelo id
+	for (const pasta of dados.pastas) pastasPorId.set(pasta.id, pasta);	// Preenche o mapa
+	for (const pasta of dados.pastas) {									// Para cada pasta
+		if (pasta.paiId === undefined) pasta.paiId = null;				// Sem o campo: está direto no planeta (não conta como conserto, porque não há nada a gravar)
+		if (pasta.paiId === null) continue;								// Direto no planeta: está certo
+		const pai = pastasPorId.get(pasta.paiId);						// A pasta onde ela diz estar
+		if (!pai || pai === pasta || pai.planetaId !== pasta.planetaId) {	// Pasta que não existe, é ela mesma ou é de outro planeta
+			pasta.paiId = null;											// Volta para dentro do planeta
+			mudou = true;												// Anota o conserto
+		}
+	}
+	for (const pasta of dados.pastas) {									// Para cada pasta, de novo (agora todo pai existe): procura ciclos e pastas fundas demais
+		let nivel = 1;													// Nível da pasta (1: direto no planeta)
+		let atual = pasta;												// Pasta em que a subida está
+		const vistas = new Set([pasta.id]);								// Pastas por onde a subida já passou
+		while (atual.paiId !== null) {									// Enquanto houver uma pasta acima
+			const pai = pastasPorId.get(atual.paiId);					// A pasta de cima
+			if (vistas.has(pai.id)) {									// Voltou a uma pasta já vista: há um ciclo
+				atual.paiId = null;										// Corta o elo que fecha o ciclo: esta pasta passa a ficar direto no planeta
+				mudou = true;											// Anota o conserto
+				break;													// Chega de subir
+			}
+			if (nivel >= PROFUNDIDADE_MAXIMA_DE_PASTAS) {				// Mais uma pasta acima passaria do limite de níveis
+				pasta.paiId = null;										// A pasta funda demais (a de onde a subida começou) passa a ficar direto no planeta; as de cima continuam onde estavam
+				mudou = true;											// Anota o conserto
+				break;													// Chega de subir
+			}
+			vistas.add(pai.id);											// Anota a pasta por onde passou
+			atual = pai;												// Sobe um nível
+			nivel++;													// Conta o nível
+		}
+	}
+	for (const nota of dados.notas) {									// Para cada nota
+		if (nota.pastaId === undefined) nota.pastaId = null;			// Sem o campo: está direto no planeta (não conta como conserto)
+		if (nota.pastaId === null) continue;							// Direto no planeta: está certo
+		const pasta = pastasPorId.get(nota.pastaId);					// A pasta onde ela diz estar
+		if (!pasta || pasta.planetaId !== nota.planetaId) {				// Pasta que não existe ou é de outro planeta
+			nota.pastaId = null;										// Volta para dentro do planeta
+			mudou = true;												// Anota o conserto
+		}
+	}
+	return mudou;														// Diz se algo foi consertado
+}
+
+// Função que devolve o nível de uma pasta: 1 para a que fica direto no planeta, 2 para a que fica dentro dela, e assim por diante
+function profundidadeDaPasta(dados, pasta) {
+	let nivel = 1;														// Nível da pasta
+	let atual = pasta;													// Pasta em que a subida está
+	const vistas = new Set([pasta.id]);									// Pastas por onde a subida já passou (protege de ciclos)
+	while (atual.paiId) {												// Enquanto houver uma pasta acima
+		const pai = dados.pastas.find(p => p.id === atual.paiId);		// A pasta de cima
+		if (!pai || vistas.has(pai.id)) break;							// Não existe (ou é ciclo): chega de subir
+		vistas.add(pai.id);												// Anota a pasta por onde passou
+		atual = pai;													// Sobe um nível
+		nivel++;														// Conta o nível
+	}
+	return nivel;														// Nível encontrado
+}
+
+// Função que devolve quantos níveis tem uma pasta contando com o que há dentro dela: 1 se não tem subpastas, 2 se tem subpastas mas elas não têm, e assim por diante
+function alturaDaPasta(dados, pastaId) {
+	let altura = 1;														// Altura encontrada
+	let nivelAtual = new Set([pastaId]);								// Pastas do nível em que a descida está
+	const vistas = new Set([pastaId]);									// Pastas por onde a descida já passou (protege de ciclos)
+	while (true) {														// Desce um nível por volta
+		const proximo = new Set();										// Pastas do nível de baixo
+		for (const pasta of dados.pastas) {								// Para cada pasta
+			if (nivelAtual.has(pasta.paiId) && !vistas.has(pasta.id)) {	// Está dentro de uma pasta do nível atual e ainda não foi vista
+				proximo.add(pasta.id);									// Entra no nível de baixo
+				vistas.add(pasta.id);									// Anota a pasta
+			}
+		}
+		if (proximo.size === 0) return altura;							// Não há mais nada embaixo: a altura é esta
+		altura++;														// Mais um nível
+		nivelAtual = proximo;											// Desce
+	}
+}
+
+// Função que devolve um conjunto com o id da pasta e os ids de todas as pastas que estão dentro dela (em qualquer nível)
+function idsDaPastaEDescendentes(dados, pastaId) {
+	const ids = new Set([pastaId]);										// Começa só com a própria pasta
+	let achouNovas = true;												// Enquanto aparecerem pastas novas, continua procurando
+	while (achouNovas) {												// Uma volta por nível
+		achouNovas = false;												// Ainda não achou nada nesta volta
+		for (const pasta of dados.pastas) {								// Para cada pasta
+			if (!ids.has(pasta.id) && ids.has(pasta.paiId)) {			// Está dentro de uma pasta do conjunto e ainda não entrou
+				ids.add(pasta.id);										// Entra no conjunto
+				achouNovas = true;										// Pode haver pastas dentro dela
+			}
+		}
+	}
+	return ids;															// Conjunto pronto
+}
+
+// Função que apaga as pastas e as notas dos planetas recebidos (altera o objeto recebido; quem chama salva)
+function removerPastasENotasDosPlanetas(dados, idsDosPlanetas) {
+	const apagar = new Set(idsDosPlanetas);								// Ids dos planetas que estão indo embora
+	dados.pastas = dados.pastas.filter(p => !apagar.has(p.planetaId));	// Fica só quem é de outro planeta
+	dados.notas = dados.notas.filter(n => !apagar.has(n.planetaId));	// Fica só quem é de outro planeta
+}
+
+// Função para listar todas as pastas de um planeta, retornando um array (em qualquer nível)
+function listarPastas(planetaId) {
+	return carregar().pastas.filter(p => p.planetaId === planetaId);	// Pastas deste planeta
+}
+
+// Função para listar todas as notas de um planeta, retornando um array (em qualquer pasta)
+function listarNotas(planetaId) {
+	return carregar().notas.filter(n => n.planetaId === planetaId);		// Notas deste planeta
+}
+
+// Função que conta o que há dentro de uma pasta (sem contar a própria pasta): devolve { pastas, notas }
+function contarConteudoDaPasta(pastaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	const ids = idsDaPastaEDescendentes(dados, pastaId);				// A pasta e as pastas de dentro dela
+	return { pastas: ids.size - 1, notas: dados.notas.filter(n => ids.has(n.pastaId)).length };	// Subpastas (menos a própria pasta) e notas de dentro
+}
+
+// Função que conta as pastas e as notas de um planeta: devolve { pastas, notas }
+function contarConteudoDoPlaneta(planetaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	return { pastas: dados.pastas.filter(p => p.planetaId === planetaId).length, notas: dados.notas.filter(n => n.planetaId === planetaId).length };	// Pastas e notas deste planeta
+}
+
+// Função para criar uma pasta dentro de um planeta (paiId é a pasta onde ela fica; null: direto no planeta); devolve null se o planeta ou a pasta não existirem, se o nome for vazio ou se passar do limite de níveis
+function criarPasta(planetaId, paiId, nome) {
+	const dados = carregar();											// Tudo o que está salvo
+	if (!dados.planetas.some(p => p.id === planetaId)) return null;		// O planeta não existe: não cria nada
+	const nomeLimpo = limparNome(nome);									// Nome sem espaços nas pontas
+	if (nomeLimpo === "") return null;									// Pasta sem nome não existe
+	if (paiId) {														// Se ela vai ficar dentro de outra pasta
+		const pai = dados.pastas.find(p => p.id === paiId && p.planetaId === planetaId);	// A pasta de cima (precisa ser deste planeta)
+		if (!pai) return null;											// Não existe: não cria nada
+		if (profundidadeDaPasta(dados, pai) >= PROFUNDIDADE_MAXIMA_DE_PASTAS) return null;	// Já está no último nível: não cabe mais uma pasta dentro
+	}
+	const agora = new Date().toISOString();								// Data e hora atuais em formato ISO 8601
+	const pasta = { id: gerarId(), planetaId, paiId: paiId || null, nome: nomeLimpo, criadoEm: agora, atualizadoEm: agora };	// O objeto da pasta
+	dados.pastas.push(pasta);											// Entra na lista de pastas
+	salvar(dados);														// Grava
+	return pasta;														// Devolve a pasta criada
+}
+
+// Função para criar uma nota dentro de um planeta (pastaId é a pasta onde ela fica; null: direto no planeta); devolve null se o planeta ou a pasta não existirem ou se o nome for vazio
+function criarNota(planetaId, pastaId, nome, texto = "") {
+	const dados = carregar();											// Tudo o que está salvo
+	if (!dados.planetas.some(p => p.id === planetaId)) return null;		// O planeta não existe: não cria nada
+	const nomeLimpo = limparNome(nome);									// Nome sem espaços nas pontas
+	if (nomeLimpo === "") return null;									// Nota sem nome não existe
+	if (pastaId && !dados.pastas.some(p => p.id === pastaId && p.planetaId === planetaId)) return null;	// A pasta não existe (ou é de outro planeta): não cria nada
+	const agora = new Date().toISOString();								// Data e hora atuais em formato ISO 8601
+	const nota = { id: gerarId(), planetaId, pastaId: pastaId || null, nome: nomeLimpo, texto, criadoEm: agora, atualizadoEm: agora };	// O objeto da nota
+	dados.notas.push(nota);												// Entra na lista de notas
+	salvar(dados);														// Grava
+	return nota;														// Devolve a nota criada
+}
+
+// Função para trocar o nome de uma pasta; devolve null se ela não existir ou se o nome for vazio
+function atualizarPasta(pastaId, nome) {
+	const dados = carregar();											// Tudo o que está salvo
+	const pasta = dados.pastas.find(p => p.id === pastaId);				// Procura a pasta pelo id
+	const nomeLimpo = limparNome(nome);									// Nome sem espaços nas pontas
+	if (!pasta || nomeLimpo === "") return null;						// Não existe ou o nome é vazio: não atualiza nada
+	pasta.nome = nomeLimpo;												// Troca o nome
+	pasta.atualizadoEm = new Date().toISOString();						// Atualiza a data e hora de atualização
+	salvar(dados);														// Grava
+	return pasta;														// Devolve a pasta
+}
+
+// Função para atualizar o nome e o texto de uma nota, salvando no localStorage (igual à atualizarPlaneta); devolve null se a nota não existir
+function atualizarNota(notaId, nome, texto) {
+	const dados = carregar();											// Tudo o que está salvo
+	const nota = dados.notas.find(n => n.id === notaId);				// Procura a nota pelo id
+	if (!nota) return null;												// Não existe: não atualiza nada
+	nota.nome = nome;													// Troca o nome
+	nota.texto = texto;													// Troca o texto
+	nota.atualizadoEm = new Date().toISOString();						// Atualiza a data e hora de atualização
+	salvar(dados);														// Grava
+	return nota;														// Devolve a nota
+}
+
+// Função que muda uma pasta de lugar (novoPaiId é a pasta de destino; null: direto no planeta); devolve null se o destino não servir: não existe, é de outro planeta, é a própria pasta ou uma pasta de dentro dela, ou faria a árvore passar do limite de níveis
+function moverPasta(pastaId, novoPaiId) {
+	const dados = carregar();											// Tudo o que está salvo
+	const pasta = dados.pastas.find(p => p.id === pastaId);				// A pasta que vai mudar de lugar
+	if (!pasta) return null;											// Não existe: não move nada
+	const destino = novoPaiId ? dados.pastas.find(p => p.id === novoPaiId) : null;	// A pasta de destino (null: direto no planeta)
+	if (novoPaiId && (!destino || destino.planetaId !== pasta.planetaId)) return null;	// Destino que não existe ou é de outro planeta
+	if (destino) {														// Se vai para dentro de outra pasta
+		if (idsDaPastaEDescendentes(dados, pastaId).has(destino.id)) return null;	// Não dá para ir para dentro de si mesma nem de uma pasta que está dentro dela
+		if (profundidadeDaPasta(dados, destino) + alturaDaPasta(dados, pastaId) > PROFUNDIDADE_MAXIMA_DE_PASTAS) return null;	// A pasta e o que há dentro dela passariam do limite de níveis
+	}
+	const novoPai = destino ? destino.id : null;						// Id do novo pai (ou null)
+	if ((pasta.paiId || null) === novoPai) return pasta;				// Já está lá: nada a fazer (a data de atualização não muda)
+	pasta.paiId = novoPai;												// Muda de lugar
+	pasta.atualizadoEm = new Date().toISOString();						// Atualiza a data e hora de atualização (é ela que leva a mudança para outros aparelhos no backup)
+	salvar(dados);														// Grava
+	return pasta;														// Devolve a pasta
+}
+
+// Função que muda uma nota de lugar (novaPastaId é a pasta de destino; null: direto no planeta); devolve null se a nota não existir ou se o destino não existir ou for de outro planeta
+function moverNota(notaId, novaPastaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	const nota = dados.notas.find(n => n.id === notaId);				// A nota que vai mudar de lugar
+	if (!nota) return null;												// Não existe: não move nada
+	if (novaPastaId && !dados.pastas.some(p => p.id === novaPastaId && p.planetaId === nota.planetaId)) return null;	// Destino que não existe ou é de outro planeta
+	const destino = novaPastaId || null;								// Id da pasta de destino (ou null)
+	if ((nota.pastaId || null) === destino) return nota;				// Já está lá: nada a fazer (a data de atualização não muda)
+	nota.pastaId = destino;												// Muda de lugar
+	nota.atualizadoEm = new Date().toISOString();						// Atualiza a data e hora de atualização (é ela que leva a mudança para outros aparelhos no backup)
+	salvar(dados);														// Grava
+	return nota;														// Devolve a nota
+}
+
+// Função para deletar uma pasta, com tudo o que há dentro dela (subpastas e notas), salvando no localStorage
+function deletarPasta(pastaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	const ids = idsDaPastaEDescendentes(dados, pastaId);				// A pasta e as pastas de dentro dela
+	dados.notas = dados.notas.filter(n => !ids.has(n.pastaId));			// Apaga as notas que estavam em alguma dessas pastas
+	dados.pastas = dados.pastas.filter(p => !ids.has(p.id));			// Apaga as pastas
+	salvar(dados);														// Grava
+
+	return true;														// Deu certo
+}
+
+// Função para deletar uma nota, salvando no localStorage
+function deletarNota(notaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	dados.notas = dados.notas.filter(n => n.id !== notaId);				// Apaga a nota
+	salvar(dados);														// Grava
+
+	return true;														// Deu certo
 }
