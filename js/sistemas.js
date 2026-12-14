@@ -10,23 +10,6 @@ const RAIOS_ORBITAS = [20, 31, 42];		// Raio horizontal de cada órbita (da mais
 const ACHATAMENTO = 0.42;				// Quanto a órbita é achatada na vertical (1 seria um círculo)
 const MAX_PLANETAS = 12;											// Quantas vagas são desenhadas por sistema: só os planetas das vagas 1 a 12 aparecem (a contagem real continua certa)
 
-/* ---------- Pulsar da estrela ---------- */
-// Função que embaralha bem um número inteiro e devolve um número entre 0 e 1 (ids parecidos dão resultados bem diferentes; o sorteador do util.js não faz isso nos primeiros números)
-function embaralhar(numero) {
-	let n = Math.imul(numero ^ (numero >>> 16), 0x45d9f3b);			// 1ª mistura: multiplica e junta as metades do número
-	n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);						// 2ª mistura: repete, para os bits se espalharem
-	return ((n ^ (n >>> 16)) >>> 0) / 4294967296;					// Mistura final e conversão para um número entre 0 e 1
-}
-
-// Função que define o ritmo do pulsar de uma estrela a partir do id do sistema: cada estrela tem o seu período e começa numa fase diferente, para não pulsarem todas juntas
-// (a miniatura usa isto no CSS e a tela do Sistema usa o mesmo período, então a estrela mantém o ritmo quando o zoom chega nela)
-function pulsoDoSistema(id) {
-	const base = numeroDoId(id);										// Número do id (função do util.js)
-	const periodo = 4 + embaralhar(base + 313) * 2.5;				// Segundos de um pulsar completo, entre 4 e 6,5
-	const atraso = -embaralhar(base + 977) * periodo;				// Atraso negativo: a animação já começa no meio do ciclo, numa fase sorteada
-	return { periodo: periodo, atraso: atraso };					// Devolve o ritmo
-}
-
 /* ---------- Vagas dos planetas ---------- */
 // Cada planeta ocupa uma vaga do sistema (1, 2, 3...), definida quando ele é criado (dados.js) e que só muda se ele for apagado. A vaga decide tudo o que se vê: o 1º planeta de um sistema é sempre igual, o 2º também, e assim por diante
 // Apagar um planeta não muda a vaga dos outros (a órbita dele fica vazia) e um planeta novo ocupa a menor vaga livre
@@ -97,9 +80,6 @@ function criarSistemaSvg(sistema, planetas, ponto, galaxiaId) {
 	// Link do sistema: recebe o hover, o cursor e o clique (o navegacao.js intercepta o clique para fazer o zoom; o href real serve para o teclado e para abrir em nova aba)
 	const grupo = elementoSvg("a", { class: "sistema", href: "index.html?galaxia=" + encodeURIComponent(galaxiaId) + "&sistema=" + encodeURIComponent(sistema.id), "data-sistema-id": sistema.id, "data-nome": sistema.nome, "data-quantidade": planetas.length });	// <a> do SVG: clicável e acessível pelo teclado (o nome e a quantidade alimentam o cartão de dica)
 	posicao.appendChild(grupo);										// Coloca o grupo do sistema dentro do grupo de posição
-	const pulso = pulsoDoSistema(sistema.id);						// Ritmo do pulsar desta estrela
-	grupo.style.setProperty("--pulso-periodo", pulso.periodo.toFixed(2) + "s");	// Variável do CSS: duração do pulsar (o app.css usa)
-	grupo.style.setProperty("--pulso-atraso", pulso.atraso.toFixed(2) + "s");	// Variável do CSS: atraso (negativo) que define a fase inicial
 
 	// Nome acessível do link (lido por leitores de tela; o nome que se vê fica no cartão de dica)
 	grupo.setAttribute("aria-label", `${sistema.nome} — ${textoDaQuantidade(planetas.length, "nenhuma anotação", "1 anotação", "anotações")}`);	// Nome do sistema e quantidade de anotações (setAttribute: texto seguro)
@@ -114,10 +94,8 @@ function criarSistemaSvg(sistema, planetas, ponto, galaxiaId) {
 	grupo.appendChild(elementoSvg("circle", { class: "area", r: RAIOS_ORBITAS[RAIOS_ORBITAS.length - 1] + 6 }));	// Círculo transparente que cobre as órbitas
 	// Sombra: círculo escuro e suave por baixo de tudo, que dá contraste sobre o fundo claro
 	grupo.appendChild(elementoSvg("circle", { class: "sombra", r: 48, fill: `url(#${idSombra})` }));				// Mancha escura que some nas bordas
-	// Brilho: círculo grande preenchido com o degradê da cor da estrela, dentro de um grupo que pulsa (o CSS anima o grupo; o brilho continua cuidando do hover)
-	const grupoPulso = elementoSvg("g", { class: "pulso" });		// Grupo que cresce e encolhe, mudando um pouco a intensidade
-	grupoPulso.appendChild(elementoSvg("circle", { class: "brilho", r: 26, fill: `url(#${idBrilho})` }));			// Halo luminoso em volta da estrela
-	grupo.appendChild(grupoPulso);									// Coloca o grupo do pulsar dentro do sistema
+	// Brilho: círculo grande preenchido com o degradê da cor da estrela
+	grupo.appendChild(elementoSvg("circle", { class: "brilho", r: 26, fill: `url(#${idBrilho})` }));	// Halo luminoso em volta da estrela
 
 	// Órbitas e planetas ficam num grupo inclinado, para as órbitas e os planetas girarem juntos
 	const orbitas = elementoSvg("g", { transform: `rotate(${inclinacao.toFixed(1)})` });	// Gira o grupo pela inclinação sorteada
