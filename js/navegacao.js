@@ -46,7 +46,7 @@ function salvarAnimacoes(ligadas) {
 
 // Função que atualiza o texto e o estado do botão de animações
 function atualizarBotaoAnimacoes() {
-	document.body.classList.toggle("sem-animacoes", !animacoesLigadas);	// O CSS usa esta classe para parar o pulsar das estrelas quando as animações estão desligadas
+	document.body.classList.toggle("sem-animacoes", !animacoesLigadas);	// O CSS usa esta classe para tirar o fade de entrada e as transições dos cartões quando as animações estão desligadas
 	botaoAnimacoes.textContent = animacoesLigadas ? "Animações: ligadas" : "Animações: desligadas";	// Texto do botão
 	botaoAnimacoes.setAttribute("aria-pressed", animacoesLigadas ? "true" : "false");				// Avisa os leitores de tela se o botão está ativo
 }

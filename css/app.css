@@ -296,30 +296,6 @@ html.carregando body > * {
 	opacity: 1;							/* Brilho total */
 }
 
-/* Pulsar do brilho da estrela: o grupo cresce e encolhe e muda um pouco de intensidade, num ritmo diferente para cada estrela (as variáveis vêm do js/sistemas.js) */
-.sistema .pulso {
-	transform-box: fill-box;			/* A escala é medida a partir do próprio brilho... */
-	transform-origin: center;			/* ...e acontece em torno do centro dele (a estrela) */
-	animation: pulsar-estrela var(--pulso-periodo, 5s) ease-in-out var(--pulso-atraso, 0s) infinite;	/* Repete para sempre, suavemente */
-}
-
-/* Um ciclo do pulsar: começa e termina menor e mais fraco, e no meio fica maior e mais forte */
-@keyframes pulsar-estrela {
-	0%, 100% {
-		transform: scale(0.9);			/* Um pouco menor */
-		opacity: 0.7;					/* Um pouco mais fraco */
-	}
-	50% {
-		transform: scale(1.12);			/* Um pouco maior */
-		opacity: 1;						/* Intensidade total */
-	}
-}
-
-/* Com as animações desligadas (botão "Animações"), a estrela fica parada */
-body.sem-animacoes .sistema .pulso {
-	animation: none;					/* Sem pulsar */
-}
-
 /* Órbitas: linhas finas e discretas */
 .sistema .orbita {
 	fill: none;							/* Sem preenchimento (só a linha) */

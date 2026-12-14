@@ -13,7 +13,7 @@ const CENTRO_SISTEMA = { x: 800, y: 500 };							// Onde fica a estrela, no mapa
 const ESCALA_SISTEMA = 13;											// Quantas vezes a miniatura do sistema cresce até esta tela (o zoom usa esse número)
 const ESCALA_PLANETA = 9;											// Quanto o planeta da miniatura (raio 2,4 a 4,2) cresce nesta tela (um pouco menos que o resto, para não ficar enorme)
 const PERIODO_ORBITA_INICIAL = 60;									// Segundos que o planeta da órbita mais próxima leva para dar uma volta (os de fora são mais lentos)
-const FORCA_PULSO = 0.05;											// Quanto o brilho da estrela cresce e encolhe no pulsar (0,05 = 5% para cada lado)
+const OPACIDADE_DO_BRILHO = 0.94;									// Opacidade do brilho em volta da estrela central (0,94: quase total, só um pouco mais suave)
 
 /* ---------- Estado ---------- */
 let sistemaMostrado = null;											// Sistema que a tela do Sistema mostra (ou mostrou por último); null se ainda nenhum
@@ -23,7 +23,6 @@ let ultimoQuadro = 0;												// Hora do quadro anterior da animação (0 = a
 let quadroOrbitas = null;											// Número do pedido de animação em andamento (null = órbitas paradas)
 let camadaAtras = null;												// <g> dos planetas que estão atrás da estrela (desenhado antes dela)
 let camadaFrente = null;											// <g> dos planetas que estão na frente da estrela (desenhado depois dela)
-let estrelaPulsante = null;											// Círculos da estrela que pulsam, com o raio de repouso de cada um (null enquanto nada foi desenhado)
 
 /* ---------- Parâmetros do sistema ---------- */
 // Função que sorteia o "jeito" do sistema a partir do id dele; a ordem dos sorteios é a mesma da miniatura (sistemas.js), então a cor da estrela, a inclinação e o ponto de partida batem com ela
@@ -74,7 +73,6 @@ function posicionarPlanetas() {
 	});
 	ordenarPorProfundidade(camadaAtras);								// Dentro de cada camada, o que está mais longe é desenhado primeiro...
 	ordenarPorProfundidade(camadaFrente);								// ...e o que está mais perto fica por cima (inclusive os cartões de nome)
-	pulsarEstrela();													// Atualiza o pulsar da estrela
 }
 
 // Função que ordena os planetas de uma camada do mais longe para o mais perto (o que vem depois no desenho fica por cima, então um planeta que passa na frente de outro, ou do cartão dele, o esconde)
@@ -89,17 +87,6 @@ function ordenarPorProfundidade(camada) {
 // Função que diz ao CSS quanto o mapa foi reduzido ou ampliado na janela, para os cartões de nome (que ficam dentro do mapa) aparecerem sempre do mesmo tamanho na tela
 function atualizarEscalaDosCartoes() {
 	mapaSistema.style.setProperty("--escala-inversa", (1 / medirPalco().pixelPorUnidade).toFixed(4));	// Inverso de "pixels por unidade do mapa" (função do cartoes.js)
-}
-
-// Função que faz a estrela pulsar de leve: o halo, o brilho e o corpo crescem e encolhem juntos, acompanhando o tempo orbital (então param quando as animações são desligadas)
-function pulsarEstrela() {
-	if (!estrelaPulsante) return;										// Sem estrela desenhada, não há o que fazer
-	const fase = Math.sin(2 * Math.PI * tempoOrbital / estrelaPulsante.periodo);	// Vai de -1 a 1 e volta, uma vez a cada "periodo" segundos (começa em 0, no tamanho de repouso)
-	estrelaPulsante.halo.setAttribute("r", (estrelaPulsante.rHalo * (1 + FORCA_PULSO * 1.4 * fase)).toFixed(1));		// Halo: o que mais varia, por ser o mais difuso
-	estrelaPulsante.brilho.setAttribute("r", (estrelaPulsante.rBrilho * (1 + FORCA_PULSO * fase)).toFixed(1));			// Brilho: varia o tamanho...
-	estrelaPulsante.brilho.setAttribute("opacity", (0.94 + 0.06 * fase).toFixed(3));									// ...e um pouco a intensidade
-	estrelaPulsante.corpo.setAttribute("r", (estrelaPulsante.rCorpo * (1 + FORCA_PULSO * 0.5 * fase)).toFixed(1));	// Corpo: quase não muda
-	estrelaPulsante.textura.setAttribute("transform", `scale(${(1 + FORCA_PULSO * 0.5 * fase).toFixed(4)})`);	// Esfera texturizada: cresce e encolhe junto com o corpo
 }
 
 // Função chamada a cada quadro da animação: avança o tempo e reposiciona os planetas
@@ -134,7 +121,6 @@ function renderizarPlanetas(sistema) {
 	avisoPlanetas.hidden = true;										// Esconde o aviso (só reaparece se for preciso)
 	atualizarEscalaDosCartoes();										// Acerta o tamanho dos cartões de nome para a janela de agora
 	orbitasDesenhadas = [];												// Esquece os planetas anteriores
-	estrelaPulsante = null;												// Esquece a estrela anterior
 	tempoOrbital = 0;													// Recomeça o tempo: os planetas entram onde estavam na miniatura
 	const pinturas = [];												// Funções que pintam as texturas da estrela e dos planetas (rodam depois, uma por vez)
 
@@ -178,18 +164,17 @@ function renderizarPlanetas(sistema) {
 	const dicaEstrela = elementoSvg("title");							// Dica ao deixar o mouse parado sobre a estrela
 	dicaEstrela.textContent = sistema.nome;								// Nome do sistema (textContent: texto seguro)
 	estrela.appendChild(dicaEstrela);									// Coloca a dica na estrela
-	const rHalo = 26 * ESCALA_SISTEMA * 1.5;							// Raio de repouso do halo (1,5 vez o brilho)
-	const rBrilho = 26 * ESCALA_SISTEMA;								// Raio de repouso do brilho (o da miniatura, ampliado)
-	const rCorpo = 5.5 * ESCALA_SISTEMA * 1.3;							// Raio de repouso do corpo (o da miniatura, ampliado, com a borda suave)
+	const rHalo = 10 * ESCALA_SISTEMA * 1.5;							// Raio do halo (1,5 vez o brilho)
+	const rBrilho = 10 * ESCALA_SISTEMA;								// Raio do brilho (o da miniatura, ampliado)
+	const rCorpo = 5.5 * ESCALA_SISTEMA * 1.3;							// Raio do corpo (o da miniatura, ampliado, com a borda suave)
 	const halo = elementoSvg("circle", { r: rHalo, fill: `url(#${idHalo})` });			// Halo grande
-	const brilho = elementoSvg("circle", { r: rBrilho, fill: `url(#${idBrilho})` });	// Brilho em volta do corpo
+	const brilho = elementoSvg("circle", { r: rBrilho, opacity: OPACIDADE_DO_BRILHO, fill: `url(#${idBrilho})` });	// Brilho em volta do corpo (com a opacidade fixa)
 	const corpo = elementoSvg("circle", { r: rCorpo, fill: `url(#${idCorpo})` });		// Corpo da estrela
 	const rSol = 60;													// Raio da esfera texturizada da estrela, em unidades do mapa (maior que os planetas, como na referência)
 	const sol = criarEstrelaSvg(sistema.id, g.corEstrela, rSol);		// Esfera da estrela com granulação (função do estrela.js)
 	pinturas.push(sol.pintar);											// A estrela é a primeira a ser pintada (é o que mais aparece)
 	estrela.append(halo, brilho, corpo, sol.imagem);					// Coloca halo, brilho, corpo e a esfera texturizada na estrela, do fundo para a frente
 	camadaPlanetas.appendChild(estrela);								// Coloca a estrela na camada
-	estrelaPulsante = { halo: halo, brilho: brilho, corpo: corpo, rHalo: rHalo, rBrilho: rBrilho, rCorpo: rCorpo, textura: sol.imagem, periodo: pulsoDoSistema(sistema.id).periodo };	// Guarda os círculos, os raios de repouso e o período do pulsar (o mesmo da miniatura, função do sistemas.js)
 
 	camadaFrente = elementoSvg("g");									// Camada dos planetas que passam na frente da estrela
 	camadaPlanetas.appendChild(camadaFrente);							// Vem depois da estrela, por cima dela
