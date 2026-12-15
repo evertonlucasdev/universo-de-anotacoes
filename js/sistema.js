@@ -12,7 +12,7 @@ const FOLGA_CARTAO_PLANETA = 4;										// Espaço (em unidades do mapa) entre 
 const CENTRO_SISTEMA = { x: 800, y: 500 };							// Onde fica a estrela, no mapa de 1600 x 1000
 const ESCALA_SISTEMA = 13;											// Quantas vezes a miniatura do sistema cresce até esta tela (o zoom usa esse número)
 const ESCALA_PLANETA = 9;											// Quanto o planeta da miniatura (raio 2,4 a 4,2) cresce nesta tela (um pouco menos que o resto, para não ficar enorme)
-const PERIODO_ORBITA_INICIAL = 60;									// Segundos que o planeta da órbita mais próxima leva para dar uma volta (os de fora são mais lentos)
+const PERIODO_ORBITA_INICIAL = 360;									// Segundos que o planeta da órbita mais próxima leva para dar uma volta (os de fora são mais lentos)
 const OPACIDADE_DO_BRILHO = 0.94;									// Opacidade do brilho em volta da estrela central (0,94: quase total, só um pouco mais suave)
 
 /* ---------- Estado ---------- */

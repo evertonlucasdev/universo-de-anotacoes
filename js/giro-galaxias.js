@@ -1,7 +1,7 @@
 /* Giro lento das galáxias: no Universo, os braços e as estrelinhas de cada miniatura giram devagar em volta do núcleo; na tela da galáxia, a galáxia grande gira junto com os sistemas que estão sobre os braços. Cada galáxia tem um só ângulo, usado nas duas telas (usa util.js, espiral.js, fundo.js, sistemas.js e cartoes-galaxia.js; quem liga e desliga é o navegacao.js) */
 
 /* ---------- Constantes ---------- */
-const GG_PERIODO_MINIMO = 300;											// Volta completa da galáxia mais rápida, em segundos (5 minutos)
+const GG_PERIODO_MINIMO = 9000;											// Volta completa da galáxia mais rápida, em segundos (5 minutos)
 const GG_PERIODO_MAXIMO = 600;											// Volta completa da galáxia mais lenta, em segundos (10 minutos)
 const GG_INTERVALO = 100;												// No Universo, tempo mínimo entre duas atualizações, em milissegundos (o giro é tão lento que 10 por segundo já parece contínuo; na tela da galáxia atualiza a cada quadro, pois ali a imagem é grande)
 
