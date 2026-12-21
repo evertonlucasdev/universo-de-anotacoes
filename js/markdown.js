@@ -427,7 +427,11 @@ function mdLerInline(s, nivel, semLink) {
 			const achado = !semLink || imagem ? mdLerColchetes(s, imagem ? i + 1 : i) : null;	// Tenta ler os colchetes e o endereço
 			if (achado) {												// É link ou imagem
 				guardarLetras();										// Guarda o texto de antes
-				if (imagem) {											// Imagens nunca são carregadas (nada de rastreadores): vira link com a descrição
+				const anexoId = mdIdDoAnexo(achado.endereco);			// Endereço "anexo:ID" aponta para um arquivo guardado neste aparelho (ou null)
+				if (anexoId !== null) {									// Arquivo anexado: imagem ou cartão do arquivo (quem desenha é o anexos.js)
+					const textoDoAnexo = achado.texto.replace(/\\(?=[!-\/:-@\[-`{-~])/g, "");	// Texto entre os colchetes, sem as barras de proteção
+					nos.push(semLink ? { t: "texto", v: textoDoAnexo } : { t: "anexo", id: anexoId, texto: textoDoAnexo, imagem: imagem });	// Dentro de um link vira só texto
+				} else if (imagem) {									// Imagens da internet nunca são carregadas (nada de rastreadores): vira link com a descrição
 					const descricao = "Imagem: " + (achado.texto.replace(/\\(?=[!-\/:-@\[-`{-~])/g, "") || achado.endereco);	// Descrição da imagem
 					nos.push(semLink ? { t: "texto", v: descricao } : { t: "link", endereco: achado.endereco, f: [{ t: "texto", v: descricao }] });	// Link (ou texto, se já está dentro de um link)
 				} else {
@@ -526,6 +530,12 @@ function mdLerInline(s, nivel, semLink) {
 }
 
 /* ---------- Montagem dos elementos da página ---------- */
+// Função que devolve o id de um arquivo anexado quando o endereço é "anexo:ID"; devolve null para qualquer outro endereço
+function mdIdDoAnexo(endereco) {
+	const achado = /^anexo:([A-Za-z0-9_-]{1,200})$/.exec(endereco.trim());	// "anexo:" seguido do id (só letras, números, "-" e "_")
+	return achado ? achado[1] : null;									// O id (ou null)
+}
+
 // Função que devolve o endereço pronto para virar link, ou null se ele não for seguro
 function mdEnderecoSeguro(endereco) {
 	let limpo = endereco.replace(/\\([!-\/:-@\[-`{-~])/g, "$1").replace(/[\u0000-\u001f\u007f-\u009f]/g, "").replace(/ /g, "%20");	// Tira as barras de proteção e as letras de controle (truques como "java\nscript:") e troca espaço por "%20"
@@ -537,6 +547,7 @@ function mdEnderecoSeguro(endereco) {
 function mdTextoPuro(nos) {
 	return nos.map(function (no) {										// Para cada pedaço
 		if (no.t === "texto" || no.t === "codigo") return no.v;			// Texto e código: as letras
+		if (no.t === "anexo") return no.texto;							// Arquivo anexado: o texto entre os colchetes
 		return no.f ? mdTextoPuro(no.f) : "";							// Destaques e links: as letras de dentro
 	}).join("");														// Tudo junto
 }
@@ -560,6 +571,15 @@ function mdMontarInline(nos, pai) {
 			link.rel = "noopener noreferrer";							// A página aberta não ganha acesso a esta
 			mdMontarInline(no.f, link);									// Texto do link
 			pai.appendChild(link);										// Coloca o link
+			return;														// Próximo pedaço
+		}
+		if (no.t === "anexo") {											// Arquivo anexado: fica uma marca com o id, que o anexos.js troca pela imagem ou pelo cartão do arquivo (sem o anexos.js, aparece só o texto)
+			const marca = document.createElement("span");				// Marca
+			marca.className = "anexo-marca";							// Classe que o anexos.js procura
+			marca.dataset.anexo = no.id;								// Id do arquivo
+			marca.dataset.imagem = no.imagem ? "1" : "0";				// Escrito como imagem ("![...]") ou como link ("[...]")
+			marca.textContent = no.texto;								// Texto entre os colchetes (textContent: texto seguro)
+			pai.appendChild(marca);										// Coloca a marca
 			return;														// Próximo pedaço
 		}
 		const etiquetas = { codigo: "code", negrito: "strong", italico: "em", riscado: "del" };	// Elemento de cada tipo de destaque

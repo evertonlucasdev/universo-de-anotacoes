@@ -1,0 +1,295 @@
+/* Arquivos anexados (imagens e PDFs) na página da anotação: o botão de anexar, as imagens e os cartões dentro da anotação formatada e o visualizador de tela cheia (o vidro e os botões básicos vêm do anotacao.css, que é carregado antes) */
+
+/* ---------- Ferramentas do cartão ---------- */
+/* Linha com o alternador Ler / Editar à esquerda e o botão "Anexar" à direita */
+.ferramentas {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Em telas muito estreitas, quebra de linha */
+	align-items: center;				/* Alinha na altura */
+	justify-content: space-between;		/* Um em cada ponta */
+	gap: 8px 12px;						/* Espaço entre os dois */
+	margin: 0 0 12px;					/* Espaço embaixo, antes do texto */
+}
+.ferramentas .modos {
+	margin: 0;							/* O espaço de baixo agora é da linha inteira */
+}
+
+/* Botão "Anexar": mesma moldura escura do alternador, com o ícone de clipe */
+.botao-anexar {
+	display: inline-flex;				/* Ícone e texto lado a lado */
+	align-items: center;				/* Alinha na altura */
+	gap: 6px;							/* Espaço entre o ícone e o texto */
+	padding: 8px 16px 8px 12px;			/* Espaço interno */
+	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
+	border-radius: 14px;				/* Cantos arredondados */
+	background: rgb(0 0 0 / 0.25);		/* Fundo escuro translúcido */
+	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
+	font: inherit;						/* Mesma fonte do resto da página */
+	font-size: 14px;					/* Tamanho do texto */
+	cursor: pointer;					/* Mãozinha ao passar o mouse */
+}
+.botao-anexar:hover {
+	color: #fff;						/* Branco total */
+	background: rgb(255 255 255 / 0.12);	/* Fundo mais claro */
+}
+.botao-anexar:focus-visible {
+	outline: 2px solid rgb(255 255 255 / 0.85);	/* Contorno branco bem visível */
+	outline-offset: 2px;				/* Afastado do botão */
+}
+.icone-anexar {
+	width: 17px;						/* Largura do clipe */
+	height: 17px;						/* Altura do clipe */
+	fill: none;							/* Sem preenchimento */
+	stroke: currentColor;				/* Traço da cor do texto */
+	stroke-width: 1.6;					/* Traço fino */
+	stroke-linecap: round;				/* Pontas arredondadas */
+	stroke-linejoin: round;				/* Cantos arredondados */
+}
+
+/* Seletor de arquivos do sistema: invisível, mas presente na página (o iPhone não abre um seletor escondido com display: none) */
+.seletor-oculto {
+	position: absolute;					/* Fora do fluxo da página */
+	width: 1px;							/* Minúsculo */
+	height: 1px;						/* Minúsculo */
+	opacity: 0;							/* Invisível */
+	overflow: hidden;					/* Sem partes à mostra */
+	pointer-events: none;				/* Não recebe cliques */
+}
+
+/* Cartão da anotação com arquivos sendo arrastados por cima: contorno tracejado */
+.anotacao.soltando {
+	outline: 2px dashed rgb(255 255 255 / 0.6);	/* Contorno tracejado */
+	outline-offset: -10px;				/* Por dentro do cartão */
+}
+
+/* Telas de toque: o botão ganha altura de uns 44px para dar para tocar */
+@media (pointer: coarse) {
+	.botao-anexar {
+		min-height: 44px;				/* Altura da área de toque */
+	}
+}
+
+/* ---------- Anexos dentro da anotação formatada ---------- */
+/* Todo anexo é um botão (abre o visualizador), sem cara de botão */
+.leitura .anexo {
+	max-width: 100%;					/* Nunca mais largo que o cartão */
+	padding: 0;							/* Sem espaço interno padrão */
+	border: 0;							/* Sem borda padrão */
+	background: none;					/* Sem fundo padrão */
+	color: inherit;						/* Cor do texto da anotação */
+	font: inherit;						/* Fonte da anotação */
+	text-align: left;					/* Texto à esquerda */
+	cursor: pointer;					/* Mãozinha (a anotação em volta tem cursor de texto) */
+}
+.leitura .anexo:focus-visible {
+	outline: 2px solid rgb(255 255 255 / 0.85);	/* Contorno bem visível ao focar pelo teclado */
+	outline-offset: 3px;				/* Afastado do anexo */
+}
+
+/* Imagem: num bloco só dela, com cantos arredondados (o tamanho vem do JS, que reserva o espaço antes de a imagem carregar) */
+.leitura .anexo-figura {
+	display: block;						/* Numa linha só dela */
+	width: fit-content;					/* Do tamanho da imagem */
+	margin: 0.4em 0;					/* Espaço em cima e embaixo */
+	border-radius: 14px;				/* Cantos arredondados (para o contorno do foco) */
+	cursor: zoom-in;					/* Lupa: clicar amplia */
+}
+.anexo-imagem {
+	display: block;						/* Sem o espaço de letra embaixo da imagem */
+	max-width: 100%;					/* Nunca mais larga que o cartão */
+	max-height: 70vh;					/* Imagens sem medidas conhecidas também não passam de 70% da janela */
+	height: auto;						/* Altura pela proporção */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: rgb(255 255 255 / 0.06);	/* Fundo discreto enquanto a imagem carrega */
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);	/* Sombra leve */
+	object-fit: contain;				/* Nunca deforma a imagem */
+}
+.anexo-legenda {
+	display: block;						/* Embaixo da imagem */
+	margin-top: 6px;					/* Espaço entre a imagem e a legenda */
+	font-size: 0.85em;					/* Texto menor */
+	line-height: 1.4;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.7);		/* Branco apagado */
+}
+
+/* Cartão de um arquivo (PDF): etiqueta do formato, nome e detalhes */
+.leitura .anexo-cartao {
+	display: inline-flex;				/* Etiqueta e textos lado a lado */
+	align-items: center;				/* Alinha na altura */
+	gap: 12px;							/* Espaço entre a etiqueta e os textos */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	margin: 2px 0;						/* Pouco espaço em cima e embaixo */
+	padding: 8px 16px 8px 8px;			/* Espaço interno */
+	border: 1px solid rgb(255 255 255 / 0.18);	/* Borda sutil */
+	border-radius: 14px;				/* Cantos arredondados */
+	background: rgb(0 0 0 / 0.25);		/* Fundo escuro translúcido */
+	vertical-align: middle;				/* Alinhado com o texto em volta */
+	white-space: normal;				/* Não herda o "pre-wrap" da anotação */
+}
+.leitura .anexo-cartao:hover {
+	background: rgb(255 255 255 / 0.1);	/* Mais claro ao passar o mouse */
+}
+.anexo-cartao-icone {
+	display: grid;						/* Centraliza o texto */
+	place-items: center;				/* No meio */
+	flex: none;							/* Não encolhe */
+	width: 42px;						/* Largura da etiqueta */
+	height: 48px;						/* Altura da etiqueta */
+	border-radius: 8px;					/* Cantos arredondados */
+	background: rgb(255 255 255 / 0.14);	/* Vidro claro */
+	font-size: 11px;					/* Texto pequeno */
+	font-weight: 700;					/* Negrito */
+	letter-spacing: 0.06em;				/* Letras um pouco espaçadas */
+}
+.anexo-cartao-textos {
+	display: flex;						/* Nome em cima, detalhes embaixo */
+	flex-direction: column;				/* Empilhados */
+	min-width: 0;						/* Deixa o nome encolher */
+}
+.anexo-cartao-nome {
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+	font-size: 16px;					/* Tamanho do nome */
+	font-weight: 600;					/* Meio negrito */
+	line-height: 1.35;					/* Altura da linha */
+}
+.anexo-cartao-info {
+	font-size: 13px;					/* Texto pequeno */
+	line-height: 1.35;					/* Altura da linha */
+	color: rgb(255 255 255 / 0.65);		/* Branco apagado */
+}
+
+/* Arquivo que não está neste aparelho (veio de um backup leve) */
+.leitura .anexo.indisponivel {
+	display: block;						/* Numa linha só dele */
+	margin: 0.4em 0;					/* Espaço em cima e embaixo */
+	padding: 10px 14px;					/* Espaço interno */
+	border: 1px dashed rgb(255 217 160 / 0.5);	/* Borda tracejada âmbar */
+	border-radius: 12px;				/* Cantos arredondados */
+	color: #ffd9a0;						/* Âmbar suave, como os outros avisos da página */
+	font-size: 15px;					/* Texto menor */
+	line-height: 1.45;					/* Altura da linha */
+	white-space: normal;				/* Não herda o "pre-wrap" da anotação */
+}
+
+/* Arquivo apagado: etiqueta discreta no lugar dele */
+.anexo-faltando {
+	display: inline-block;				/* Etiqueta no meio do texto */
+	padding: 1px 10px;					/* Espaço interno */
+	border: 1px dashed rgb(255 255 255 / 0.3);	/* Borda tracejada */
+	border-radius: 10px;				/* Cantos arredondados */
+	color: rgb(255 255 255 / 0.6);		/* Branco apagado */
+	font-size: 0.85em;					/* Texto menor */
+}
+
+/* ---------- Visualizador de tela cheia ---------- */
+/* Janela que cobre a tela toda, escura, com o topo (nome e botões) e o arquivo embaixo */
+.visualizador {
+	box-sizing: border-box;				/* O espaço interno entra no tamanho */
+	width: 100vw;						/* Largura da tela */
+	height: 100vh;						/* Altura da tela (navegadores antigos) */
+	height: 100dvh;						/* Altura da tela visível (no celular, sem a barra de endereço) */
+	max-width: none;					/* Sem o limite padrão das janelas */
+	max-height: none;					/* Sem o limite padrão das janelas */
+	margin: 0;							/* Cola nas bordas */
+	padding: 0;							/* Sem espaço interno: quem tem são as partes */
+	border: 0;							/* Sem borda */
+	background: rgb(5 6 15 / 0.95);		/* Quase preto, como o espaço */
+	color: #fff;						/* Texto branco */
+}
+.visualizador[open] {
+	display: flex;						/* Aberto: topo e arquivo empilhados */
+	flex-direction: column;				/* Um embaixo do outro */
+}
+.visualizador::backdrop {
+	background: rgb(3 4 12 / 0.8);		/* Fundo escuro atrás */
+}
+
+/* Topo: nome e detalhes à esquerda, botões à direita (quebra de linha em telas estreitas) */
+.visualizador-topo {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebra de linha se faltar espaço */
+	align-items: center;				/* Alinha na altura */
+	justify-content: space-between;		/* Um em cada ponta */
+	gap: 10px 16px;						/* Espaço entre as partes */
+	padding: 14px 18px;					/* Espaço interno */
+	padding-top: max(14px, env(safe-area-inset-top));	/* No iPhone, abaixo do recorte da câmera */
+	padding-right: max(18px, env(safe-area-inset-right));	/* No iPhone deitado, fora do recorte da câmera */
+	padding-left: max(18px, env(safe-area-inset-left));	/* O mesmo do outro lado */
+	border-bottom: 1px solid rgb(255 255 255 / 0.12);	/* Linha fina embaixo */
+}
+.visualizador-titulos {
+	flex: 1 1 220px;					/* Ocupa o espaço que sobra */
+	min-width: 0;						/* Deixa o nome encolher */
+}
+.visualizador-nome {
+	margin: 0;							/* Sem margem extra */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+	font-size: 18px;					/* Tamanho do nome */
+	line-height: 1.3;					/* Altura da linha */
+}
+.visualizador-info {
+	margin: 2px 0 0;					/* Pouco espaço em cima */
+	font-size: 13px;					/* Texto pequeno */
+	color: rgb(255 255 255 / 0.65);		/* Branco apagado */
+}
+.visualizador-botoes {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebra de linha se faltar espaço */
+	gap: 8px;							/* Espaço entre os botões */
+}
+.visualizador-botoes .botao {
+	padding: 8px 14px;					/* Botões um pouco menores que os do cartão */
+	font-size: 14px;					/* Tamanho do texto */
+}
+.visualizador-botoes .botao[hidden] {
+	display: none !important;			/* O "display" dos botões (inclusive o das telas de toque) não pode vencer o atributo hidden */
+}
+
+/* Meio: o arquivo centralizado, ocupando o resto da tela */
+.visualizador-corpo {
+	display: flex;						/* Centraliza o arquivo */
+	flex: 1;							/* Ocupa a altura que sobra */
+	align-items: center;				/* No meio, na altura */
+	justify-content: center;			/* No meio, na largura */
+	min-height: 0;						/* Deixa encolher (a imagem cabe na tela) */
+	padding: 12px;						/* Espaço em volta */
+	padding-bottom: max(12px, env(safe-area-inset-bottom));	/* No iPhone, acima da barrinha de baixo */
+	padding-right: max(12px, env(safe-area-inset-right));	/* No iPhone deitado, fora do recorte da câmera */
+	padding-left: max(12px, env(safe-area-inset-left));	/* O mesmo do outro lado */
+	overflow: auto;						/* Se algo passar, rola */
+}
+.visualizador-imagem {
+	display: block;						/* Sem espaço de letra embaixo */
+	max-width: 100%;					/* Cabe na largura */
+	max-height: 100%;					/* Cabe na altura */
+	object-fit: contain;				/* Sem deformar */
+}
+.visualizador-pdf {
+	width: 100%;						/* Largura toda */
+	height: 100%;						/* Altura toda */
+	border: 0;							/* Sem borda */
+	border-radius: 8px;					/* Cantos arredondados */
+	background: #fff;					/* Fundo branco enquanto o PDF carrega */
+}
+.visualizador-mensagem {
+	max-width: 440px;					/* Linhas curtas */
+	margin: 0;							/* Sem margem extra */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 1.5;					/* Altura da linha */
+	text-align: center;					/* Centralizado */
+	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
+}
+
+/* Telas de toque: botões do visualizador com uns 44px de altura */
+@media (pointer: coarse) {
+	.visualizador-botoes .botao {
+		display: inline-flex;			/* Centraliza o texto na altura */
+		align-items: center;			/* No meio */
+		min-height: 44px;				/* Altura da área de toque */
+		box-sizing: border-box;			/* O espaço interno entra na altura */
+	}
+}

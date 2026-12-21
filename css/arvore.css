@@ -25,8 +25,8 @@
 .barra-lateral {
 	box-sizing: border-box;				/* O espaço interno entra na altura máxima */
 	position: sticky;					/* Fica grudada no alto da janela ao rolar a página */
-	top: 16px;							/* Distância do alto da janela */
-	max-height: calc(100vh - 32px);		/* Nunca passa da altura da janela */
+	top: calc(16px + env(safe-area-inset-top));	/* Distância do alto da janela (no iPhone e no iPad, abaixo da barra de status) */
+	max-height: calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));	/* Nunca passa da altura da janela (nem entra na barra de status ou na barrinha de baixo) */
 	overflow-y: auto;					/* Se a árvore for grande, rola por dentro */
 	padding: 16px 12px 14px;			/* Espaço interno */
 	border-radius: 24px;				/* Cantos arredondados, como o cartão */
@@ -74,15 +74,16 @@
 	background: rgb(255 255 255 / 0.12);	/* Fundo mais claro ao passar o mouse ou focar */
 }
 
-/* Botões "+ Nota" e "+ Pasta": dividem a largura da barra */
+/* Botões "+ Nota", "+ Pasta" e "+ Arquivo": dividem a largura da barra */
 .barra-botoes {
 	display: flex;						/* Lado a lado */
-	gap: 8px;							/* Espaço entre os dois */
+	gap: 6px;							/* Espaço entre eles */
 	padding: 0 4px;						/* Alinha com as linhas da árvore */
 }
 .botao-barra {
-	flex: 1;							/* Cada um fica com metade da largura */
-	padding: 8px 10px;					/* Espaço interno */
+	flex: 1 1 auto;						/* Dividem a largura (o "+ Arquivo", mais comprido, fica um pouco mais largo) */
+	padding: 8px 6px;					/* Espaço interno */
+	white-space: nowrap;				/* O texto do botão não quebra de linha */
 	border-radius: 14px;				/* Cantos arredondados */
 	color: #fff;						/* Texto branco */
 	font: inherit;						/* Mesma fonte do resto da página */
@@ -169,8 +170,9 @@
 	box-shadow: inset 3px 0 0 rgb(255 255 255 / 0.6);	/* Barrinha branca à esquerda */
 }
 
-/* Nota: sem a seta das pastas, o texto é empurrado para alinhar com o das pastas */
-.arvore-nota .arvore-nome {
+/* Nota e arquivo: sem a seta das pastas, o texto é empurrado para alinhar com o das pastas */
+.arvore-nota .arvore-nome,
+.arvore-arquivo .arvore-nome {
 	padding-left: 27px;					/* 8px do espaço interno + 14px da seta + 7px de espaço - 2px da margem da seta */
 }
 

@@ -1,4 +1,4 @@
-/* Barra lateral da página da anotação: a árvore de pastas e notas do planeta (usa dados.js); quem abre, salva e apaga as notas é o anotacao.js, que recebe os pedidos desta barra */
+/* Barra lateral da página da anotação: a árvore de pastas, notas e arquivos do planeta (usa dados.js); quem abre, salva e apaga as notas é o anotacao.js, que recebe os pedidos desta barra, e quem anexa e mostra os arquivos é o anexos.js */
 
 /* ---------- Elementos e constantes ---------- */
 const barraLateral = document.querySelector("#barra-lateral");			// <aside> da barra lateral (fica escondido até a árvore ser iniciada)
@@ -6,6 +6,7 @@ const botaoAlternarBarra = document.querySelector("#alternar-barra");	// Botão 
 const corpoDaBarra = document.querySelector("#barra-corpo");			// Parte da barra que some e aparece (botões, frase do destino e árvore)
 const botaoNovaNota = document.querySelector("#nova-nota");				// Botão "+ Nota"
 const botaoNovaPasta = document.querySelector("#nova-pasta");			// Botão "+ Pasta"
+const botaoNovoArquivo = document.querySelector("#novo-arquivo");		// Botão "+ Arquivo"
 const textoDoDestino = document.querySelector("#barra-destino");		// Frase que diz onde entram as novas notas e pastas
 const listaDaArvore = document.querySelector("#arvore");				// <ul> onde a árvore é desenhada
 const janelaDaArvore = document.querySelector("#janela");				// Janelinha (<dialog>) das ações, dos nomes de pasta e do "mover para…"
@@ -26,6 +27,8 @@ const ICONES = {														// Desenhos dos ícones: cada peça é [elemento, 
 	pasta: [["path", { d: "M2.5 6.2a1.7 1.7 0 0 1 1.7-1.7h3.1l1.8 2h7a1.7 1.7 0 0 1 1.7 1.7v6.1a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7z" }]],	// Pasta
 	nota: [["path", { d: "M5.5 2.5h6l4 4v10a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z" }], ["path", { d: "M11.5 2.5v4h4" }], ["path", { d: "M7.5 10.5h5M7.5 13.5h5" }]],	// Folha com a dobra e duas linhas de texto
 	planeta: [["circle", { cx: 10, cy: 10, r: 4.2 }], ["ellipse", { cx: 10, cy: 10, rx: 8.2, ry: 2.6, transform: "rotate(-24 10 10)" }]],	// Planeta com anel
+	imagem: [["rect", { x: 2.5, y: 4, width: 15, height: 12, rx: 1.8 }], ["circle", { cx: 7.2, cy: 8.2, r: 1.4 }], ["path", { d: "M3 14.5l4.2-3.7 3 2.6 2.3-2 4.5 3.6" }]],	// Moldura com sol e montanhas
+	pdf: [["path", { d: "M5.5 2.5h6l4 4v10a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z" }], ["path", { d: "M11.5 2.5v4h4" }], ["rect", { x: 3, y: 10, width: 9.5, height: 5, rx: 1 }]],	// Folha com uma faixa (o rótulo do documento)
 	mais: [["circle", { cx: 4.5, cy: 10, r: 1.6 }], ["circle", { cx: 10, cy: 10, r: 1.6 }], ["circle", { cx: 15.5, cy: 10, r: 1.6 }]]	// Três pontinhos (o botão de ações de cada item; o CSS preenche os círculos)
 };
 
@@ -99,7 +102,7 @@ function compararPorNome(a, b) {
 	return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);					// Ainda iguais: desempata pelo id (a ordem é sempre a mesma)
 }
 
-// Função que lê os dados do planeta e os organiza para desenhar: o planeta, as pastas de cada pasta e as notas de cada pasta (as da "raiz" ficam na chave null), tudo em ordem de nome
+// Função que lê os dados do planeta e os organiza para desenhar: o planeta, as pastas de cada pasta e as notas e os arquivos de cada pasta (os da "raiz" ficam na chave null), tudo em ordem de nome
 function montarMapas() {
 	const dados = carregar();											// Tudo o que está salvo (função do dados.js)
 	const mapas = {														// Resultado
@@ -107,8 +110,16 @@ function montarMapas() {
 		planeta: dados.planetas.find(function (p) { return p.id === arvorePlanetaId; }) || null,	// O planeta (ou null se ele sumiu)
 		pastasPorId: new Map(),											// Pastas do planeta, achadas pelo id
 		pastasPorPai: new Map(),										// Pastas de cada pasta (chave null: as que ficam direto no planeta)
-		notasPorPasta: new Map()										// Notas de cada pasta (chave null: as que ficam direto no planeta)
+		notasPorPasta: new Map(),										// Notas de cada pasta (chave null: as que ficam direto no planeta)
+		arquivosPorPasta: new Map()										// Arquivos de cada pasta (chave null: os que ficam direto no planeta)
 	};
+	dados.arquivos.forEach(function (arquivo) {							// Para cada arquivo
+		if (arquivo.planetaId !== arvorePlanetaId) return;				// De outro planeta: não interessa
+		const chave = arquivo.pastaId || null;							// A pasta onde ele está (ou null)
+		if (!mapas.arquivosPorPasta.has(chave)) mapas.arquivosPorPasta.set(chave, []);	// Primeiro arquivo deste lugar: cria a lista
+		mapas.arquivosPorPasta.get(chave).push(arquivo);				// Coloca o arquivo na lista do lugar dele
+	});
+	mapas.arquivosPorPasta.forEach(function (lista) { lista.sort(compararPorNome); });	// Arquivos em ordem de nome
 	dados.pastas.forEach(function (pasta) {								// Para cada pasta
 		if (pasta.planetaId !== arvorePlanetaId) return;				// De outro planeta: não interessa
 		mapas.pastasPorId.set(pasta.id, pasta);							// Guarda pelo id
@@ -141,7 +152,8 @@ function montarBotaoMais(tipo, item) {
 	botao.dataset.tipo = tipo;											// Guarda o tipo do item
 	botao.dataset.id = item.id;											// Guarda o id do item
 	botao.title = "Ações";												// Dica
-	botao.setAttribute("aria-label", "Ações da " + (tipo === "pasta" ? "pasta " : "nota ") + item.nome);	// Nome do botão para os leitores de tela (textContent e atributos: texto seguro)
+	const doTipo = { pasta: "da pasta ", nota: "da nota ", arquivo: "do arquivo " };	// Começo do nome do botão, de cada tipo
+	botao.setAttribute("aria-label", "Ações " + doTipo[tipo] + item.nome);	// Nome do botão para os leitores de tela (textContent e atributos: texto seguro)
 	botao.setAttribute("aria-haspopup", "dialog");						// Avisa que o botão abre uma janelinha
 	botao.appendChild(criarIcone("mais", "arvore-icone arvore-pontos"));	// Três pontinhos
 	return botao;														// Botão pronto
@@ -220,23 +232,48 @@ function montarNota(nota, nivel) {
 	return item;														// Item pronto
 }
 
-// Função que monta a lista do que há dentro de um lugar (a pasta "paiId", ou o planeta se for null): primeiro as pastas e depois as notas; devolve null se não há nada
+// Função que monta o item de um arquivo (imagem ou PDF); clicar nele abre o visualizador; "nivel" é o nível da pasta onde ele está
+function montarArquivo(arquivo, nivel) {
+	const item = document.createElement("li");							// Item da lista
+	item.className = "arvore-item arvore-arquivo";						// O CSS sabe que é um arquivo
+	const linha = document.createElement("div");						// Linha
+	linha.className = "arvore-linha";									// O CSS desenha a linha
+	linha.style.setProperty("--nivel", String(nivel));					// Recuo: um passo por nível
+	const botao = document.createElement("button");						// Clicar no arquivo abre o visualizador
+	botao.type = "button";												// Não envia formulário
+	botao.className = "arvore-nome";									// O CSS desenha o botão
+	botao.dataset.tipo = "arquivo";										// Guarda o tipo do item
+	botao.dataset.id = arquivo.id;										// Guarda o id do item
+	botao.title = arquivo.nome + " (" + formatarTamanho(arquivo.tamanho) + ")";	// Dica com o nome inteiro e o tamanho (formatarTamanho é do arquivos.js)
+	botao.setAttribute("aria-haspopup", "dialog");						// Avisa que o botão abre uma janela
+	const texto = document.createElement("span");						// Nome
+	texto.className = "arvore-texto";									// O CSS corta nomes longos com "…"
+	texto.textContent = arquivo.nome;									// Nome (textContent: texto seguro)
+	botao.append(criarIcone(ehImagem(arquivo.tipo) ? "imagem" : "pdf"), texto);	// Ícone e nome (ehImagem é do arquivos.js)
+	linha.append(botao, montarBotaoMais("arquivo", arquivo));			// Botão do arquivo e botão de ações
+	item.appendChild(linha);											// Coloca a linha no item
+	return item;														// Item pronto
+}
+
+// Função que monta a lista do que há dentro de um lugar (a pasta "paiId", ou o planeta se for null): primeiro as pastas, depois as notas e por fim os arquivos; devolve null se não há nada
 function montarFilhos(paiId, nivel, mapas) {
 	if (nivel > PROFUNDIDADE_MAXIMA_DE_PASTAS + 1) return null;			// Proteção: os dados nunca passam do limite de níveis
 	const pastas = mapas.pastasPorPai.get(paiId) || [];					// Pastas deste lugar
 	const notas = mapas.notasPorPasta.get(paiId) || [];					// Notas deste lugar
-	if (pastas.length + notas.length === 0) return null;				// Vazio: não há lista
+	const arquivos = mapas.arquivosPorPasta.get(paiId) || [];			// Arquivos deste lugar
+	if (pastas.length + notas.length + arquivos.length === 0) return null;	// Vazio: não há lista
 	const lista = document.createElement("ul");							// Lista
 	lista.className = "arvore-filhos";									// O CSS tira os marcadores
 	pastas.forEach(function (pasta) { lista.appendChild(montarPasta(pasta, nivel, mapas)); });	// Pastas primeiro
 	notas.forEach(function (nota) { lista.appendChild(montarNota(nota, nivel)); });	// Notas depois
+	arquivos.forEach(function (arquivo) { lista.appendChild(montarArquivo(arquivo, nivel)); });	// Arquivos por último
 	return lista;														// Lista pronta
 }
 
 // Função que escreve a frase do destino (onde entram as novas notas e pastas) e liga ou desliga o botão "+ Pasta" (uma pasta no último nível não aceita subpastas)
 function escreverDestino(mapas) {
 	const pasta = destinoDosNovos === null ? null : mapas.pastasPorId.get(destinoDosNovos);	// A pasta de destino (ou null)
-	textoDoDestino.textContent = "Novas notas e pastas entram " + (pasta ? "em “" + pasta.nome + "”." : "fora de qualquer pasta.");	// Frase (textContent: texto seguro)
+	textoDoDestino.textContent = "Novos itens entram " + (pasta ? "em “" + pasta.nome + "”." : "fora de qualquer pasta.");	// Frase (textContent: texto seguro)
 	const semEspaco = Boolean(pasta) && profundidadeDaPasta(mapas.dados, pasta) >= PROFUNDIDADE_MAXIMA_DE_PASTAS;	// A pasta de destino já está no último nível?
 	botaoNovaPasta.disabled = semEspaco;								// Sem espaço para subpastas: o botão fica desligado
 	botaoNovaPasta.title = semEspaco ? "Esta pasta já está no último nível: não cabem mais pastas dentro dela" : "";	// Dica que explica o botão desligado
@@ -273,7 +310,7 @@ function desenharArvore(foco) {
 	} else {															// Se não há nada
 		const vazio = document.createElement("p");						// Dica
 		vazio.className = "arvore-vazio";								// O CSS deixa a dica discreta
-		vazio.textContent = "Ainda não há pastas nem notas aqui. Use + Nota ou + Pasta.";	// Texto da dica
+		vazio.textContent = "Ainda não há pastas, notas nem arquivos aqui. Use + Nota, + Pasta ou + Arquivo.";	// Texto da dica
 		raiz.appendChild(vazio);										// Coloca a dica
 	}
 	listaDaArvore.replaceChildren(raiz);								// Troca o desenho antigo pelo novo de uma vez só (a rolagem da barra não pula)
@@ -421,6 +458,58 @@ function abrirNomeDaPasta(config) {
 	campo.select();														// Nome atual selecionado: dá para digitar por cima
 }
 
+// Função que abre a janelinha de renomear um arquivo (mesma cara da janelinha do nome da pasta)
+function abrirNomeDoArquivo(arquivoId) {
+	const arquivo = carregar().arquivos.find(function (a) { return a.id === arquivoId; });	// O arquivo
+	if (!arquivo) {														// Sumiu (apagado em outra aba)
+		fecharJanela();													// Fecha a janelinha
+		desenharArvore();												// Mostra a árvore como está de verdade
+		return;															// Para aqui
+	}
+	prepararJanela("Renomear arquivo", "");								// Título
+	const rotulo = document.createElement("label");						// Rótulo do campo
+	rotulo.className = "janela-rotulo";									// O CSS desenha o rótulo
+	rotulo.htmlFor = "janela-campo";									// Liga o rótulo ao campo
+	rotulo.textContent = "Nome do arquivo";								// Texto do rótulo
+	const campo = document.createElement("input");						// Campo do nome
+	campo.type = "text";												// Texto de uma linha
+	campo.id = "janela-campo";											// Id que o rótulo usa
+	campo.className = "janela-campo";									// O CSS desenha o campo
+	campo.maxLength = TAMANHO_MAXIMO_NOME_DE_PASTA;						// Limite de letras (o mesmo das pastas)
+	campo.autocomplete = "off";											// Sem sugestões do navegador
+	campo.spellcheck = false;											// Sem sublinhado de correção
+	campo.value = arquivo.nome;											// Nome atual
+	corpoDaJanela.append(rotulo, campo);								// Coloca o rótulo e o campo
+	const cancelar = criarBotaoDaJanela("Cancelar", "botao vidro", "button");	// Botão "Cancelar"
+	cancelar.addEventListener("click", function () { fecharJanela({ tipo: "arquivo", id: arquivoId, mais: true }); });	// Fecha sem fazer nada
+	botoesDaJanela.append(cancelar, criarBotaoDaJanela("Salvar", "botao vidro", "submit"));	// Botões Cancelar e Salvar
+	aoEnviarJanela = function () {										// O que o Enter faz
+		const nome = campo.value.trim();								// Nome sem espaços nas pontas
+		if (nome === "") {												// Nome vazio não vale
+			mostrarErroDaJanela("Escreva um nome para o arquivo.");		// Avisa
+			campo.focus();												// Volta ao campo
+			return;														// Para aqui
+		}
+		let renomeado = null;											// Ficha renomeada
+		// O localStorage pode recusar a gravação
+		try {
+			renomeado = atualizarArquivo(arquivoId, nome);				// Renomeia (função do dados.js)
+		} catch (erro) {
+			mostrarErroDaJanela("Não foi possível salvar (armazenamento cheio?).");	// Avisa o problema
+			return;														// Para aqui
+		}
+		if (!renomeado) {												// Sumiu enquanto a janelinha estava aberta
+			mostrarErroDaJanela("Este arquivo não existe mais.");		// Avisa o problema
+			return;														// Para aqui
+		}
+		fecharJanela();													// Fecha a janelinha
+		desenharArvore({ tipo: "arquivo", id: arquivoId });				// Redesenha e devolve o foco ao arquivo
+	};
+	abrirJanela();														// Mostra a janelinha
+	campo.focus();														// Cursor no campo
+	campo.setSelectionRange(0, campo.value.replace(/\.[A-Za-z0-9]{1,5}$/, "").length);	// Seleciona o nome sem a extensão (dá para digitar por cima sem perder o ".pdf")
+}
+
 /* ---------- Ações: mover ---------- */
 // Função que lista os lugares para onde dá para mover: primeiro "fora de qualquer pasta" e depois todas as pastas, em ordem de árvore, cada uma com o nível dela
 function listarDestinos(mapas) {
@@ -436,10 +525,11 @@ function listarDestinos(mapas) {
 	return destinos;													// Lugares em ordem
 }
 
-// Função que abre a janelinha do "mover para…" de uma pasta ou de uma nota
+// Função que abre a janelinha do "mover para…" de uma pasta, de uma nota ou de um arquivo
 function abrirMover(tipo, id) {
 	const mapas = montarMapas();										// Dados organizados
-	const item = tipo === "pasta" ? mapas.pastasPorId.get(id) : mapas.dados.notas.find(function (n) { return n.id === id; });	// O que será movido
+	const lista = tipo === "arquivo" ? mapas.dados.arquivos : mapas.dados.notas;	// Onde procurar uma nota ou um arquivo
+	const item = tipo === "pasta" ? mapas.pastasPorId.get(id) : lista.find(function (x) { return x.id === id; });	// O que será movido
 	if (!item) {														// Sumiu (apagado em outra aba)
 		fecharJanela();													// Fecha a janelinha
 		desenharArvore();												// Mostra a árvore como está de verdade
@@ -449,8 +539,8 @@ function abrirMover(tipo, id) {
 	const proibidas = tipo === "pasta" ? idsDaPastaEDescendentes(mapas.dados, id) : new Set();	// Uma pasta não pode ir para dentro dela mesma nem das pastas dela
 	const altura = tipo === "pasta" ? alturaDaPasta(mapas.dados, id) : 0;	// Quantos níveis a pasta ocupa com o que há dentro dela
 	prepararJanela("Mover para…", "“" + item.nome + "”");				// Título e nome do item
-	const lista = document.createElement("ul");							// Lista de lugares
-	lista.className = "janela-destinos";								// O CSS tira os marcadores e limita a altura
+	const lugares = document.createElement("ul");						// Lista de lugares
+	lugares.className = "janela-destinos";								// O CSS tira os marcadores e limita a altura
 	listarDestinos(mapas).forEach(function (destino) {					// Para cada lugar possível
 		const li = document.createElement("li");						// Item da lista
 		const botao = criarBotaoDaJanela("", "botao vidro janela-destino", "button");	// Botão do lugar
@@ -479,7 +569,9 @@ function abrirMover(tipo, id) {
 				let resultado = null;									// Item movido
 				// O localStorage pode recusar a gravação
 				try {
-					resultado = tipo === "pasta" ? moverPasta(id, destino.id) : moverNota(id, destino.id);	// Move (funções do dados.js)
+					if (tipo === "pasta") resultado = moverPasta(id, destino.id);	// Move a pasta (função do dados.js)
+					else if (tipo === "arquivo") resultado = moverArquivo(id, destino.id);	// Move o arquivo (função do dados.js)
+					else resultado = moverNota(id, destino.id);			// Move a nota (função do dados.js)
 				} catch (erro) {
 					mostrarErroDaJanela("Não foi possível mover (armazenamento cheio?).");	// Avisa o problema
 					return;												// Para aqui
@@ -494,27 +586,29 @@ function abrirMover(tipo, id) {
 			});
 		}
 		li.appendChild(botao);											// Coloca o botão no item
-		lista.appendChild(li);											// Coloca o item na lista
+		lugares.appendChild(li);										// Coloca o item na lista
 	});
-	corpoDaJanela.appendChild(lista);									// Coloca a lista na janelinha
+	corpoDaJanela.appendChild(lugares);									// Coloca a lista na janelinha
 	const cancelar = criarBotaoDaJanela("Cancelar", "botao vidro", "button");	// Botão "Cancelar"
 	cancelar.addEventListener("click", function () { fecharJanela({ tipo: tipo, id: id, mais: true }); });	// Fecha sem mover
 	botoesDaJanela.appendChild(cancelar);								// Coloca o botão
 	abrirJanela();														// Mostra a janelinha
-	const primeiro = lista.querySelector("button:not(:disabled)");		// Primeiro lugar que dá para escolher
+	const primeiro = lugares.querySelector("button:not(:disabled)");	// Primeiro lugar que dá para escolher
 	if (primeiro) primeiro.focus();										// Foco nele
 }
 
 /* ---------- Ações: menu de cada item ---------- */
-// Função que abre a janelinha de ações de uma pasta ou de uma nota
+// Função que abre a janelinha de ações de uma pasta, de uma nota ou de um arquivo
 function abrirAcoes(tipo, id) {
 	const dados = carregar();											// Tudo o que está salvo
-	const item = tipo === "pasta" ? dados.pastas.find(function (p) { return p.id === id; }) : dados.notas.find(function (n) { return n.id === id; });	// O item
+	const listas = { pasta: dados.pastas, nota: dados.notas, arquivo: dados.arquivos };	// Onde procurar cada tipo
+	const item = listas[tipo].find(function (x) { return x.id === id; });	// O item
 	if (!item) {														// Sumiu (apagado em outra aba)
 		desenharArvore();												// Mostra a árvore como está de verdade
 		return;															// Para aqui
 	}
-	prepararJanela(tipo === "pasta" ? "Pasta" : "Nota", "“" + item.nome + "”");	// Título e nome do item
+	const titulos = { pasta: "Pasta", nota: "Nota", arquivo: "Arquivo" };	// Título de cada tipo
+	prepararJanela(titulos[tipo], "“" + item.nome + "”");				// Título e nome do item
 	const lista = document.createElement("div");						// Lista de botões
 	lista.className = "janela-acoes";									// O CSS empilha os botões
 	const acoes = [];													// Ações possíveis: { rotulo, fazer, perigo, desativada, dica }
@@ -522,12 +616,18 @@ function abrirAcoes(tipo, id) {
 		acoes.push({ rotulo: "Nova nota aqui", fazer: function () { fecharJanela(); criarNovaNota(id); } });	// Cria uma nota dentro da pasta
 		const semEspaco = profundidadeDaPasta(dados, item) >= PROFUNDIDADE_MAXIMA_DE_PASTAS;	// A pasta já está no último nível?
 		acoes.push({ rotulo: "Nova subpasta aqui", desativada: semEspaco, dica: "Esta pasta já está no último nível", fazer: function () { abrirNomeDaPasta({ paiId: id }); } });	// Cria uma pasta dentro da pasta
+		acoes.push({ rotulo: "Anexar arquivos aqui", fazer: function () { fecharJanela(); escolherArquivos({ pastaId: id, inserir: false }); } });	// Anexa arquivos dentro da pasta (função do anexos.js)
 		acoes.push({ rotulo: "Renomear", fazer: function () { abrirNomeDaPasta({ pastaId: id }); } });	// Troca o nome da pasta
+	} else if (tipo === "arquivo") {									// Ações só dos arquivos
+		acoes.push({ rotulo: "Abrir", fazer: function () { fecharJanela(); abrirVisualizador(id); } });	// Abre o visualizador (função do anexos.js)
+		acoes.push({ rotulo: "Inserir no texto", fazer: function () { fecharJanela(); arvoreAcoes.inserirAnexo(id); } });	// Põe a referência no texto aberto
+		acoes.push({ rotulo: "Renomear", fazer: function () { abrirNomeDoArquivo(id); } });	// Troca o nome do arquivo
 	} else {															// Ações só das notas
 		acoes.push({ rotulo: "Renomear", fazer: function () { fecharJanela(); arvoreAcoes.abrir("nota", id, { renomear: true }); } });	// Abre a nota com o cursor no nome
 	}
 	acoes.push({ rotulo: "Mover para…", fazer: function () { abrirMover(tipo, id); } });	// Escolhe outra pasta
-	acoes.push({ rotulo: tipo === "pasta" ? "Apagar pasta" : "Apagar nota", perigo: true, fazer: function () { fecharJanela(); arvoreAcoes.apagar(tipo, id); } });	// Pede a confirmação para apagar
+	const rotulosDeApagar = { pasta: "Apagar pasta", nota: "Apagar nota", arquivo: "Apagar arquivo" };	// Texto do botão de apagar de cada tipo
+	acoes.push({ rotulo: rotulosDeApagar[tipo], perigo: true, fazer: function () { fecharJanela(); arvoreAcoes.apagar(tipo, id); } });	// Pede a confirmação para apagar
 	acoes.forEach(function (acao) {										// Para cada ação
 		const botao = criarBotaoDaJanela(acao.rotulo, "botao vidro janela-acao" + (acao.perigo ? " perigo" : ""), "button");	// Botão da ação
 		botao.disabled = Boolean(acao.desativada);						// Ação impossível: desligada
@@ -566,6 +666,10 @@ listaDaArvore.addEventListener("click", function (evento) {				// Evento de cliq
 		alternarPasta(nome.dataset.id);									// Abre ou fecha
 		return;															// Nada mais a fazer
 	}
+	if (nome.dataset.tipo === "arquivo") {								// Arquivo
+		abrirVisualizador(nome.dataset.id);								// Abre o visualizador (função do anexos.js)
+		return;															// Nada mais a fazer
+	}
 	if (evento.button !== 0 || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.metaKey) return;	// Clique especial (nova aba, por exemplo): o navegador cuida
 	evento.preventDefault();											// Impede o navegador de abrir o link por conta própria (a página não recarrega)
 	arvoreAcoes.abrir(nome.dataset.tipo, nome.dataset.id);				// Abre o planeta ou a nota no cartão ao lado
@@ -590,6 +694,11 @@ botaoNovaPasta.addEventListener("click", function () {					// Evento de clique
 	abrirNomeDaPasta({ paiId: destinoDosNovos });						// Abre a janelinha do nome
 });
 
+// Botão "+ Arquivo": anexa imagens ou PDFs no destino atual (sem pôr a referência no texto)
+botaoNovoArquivo.addEventListener("click", function () {				// Evento de clique
+	escolherArquivos({ pastaId: destinoDosNovos, inserir: false });		// Abre o seletor de arquivos (função do anexos.js)
+});
+
 // Função que acerta o texto e o estado do botão que mostra ou esconde a árvore (telas estreitas)
 function atualizarBotaoAlternar() {
 	const aberta = !corpoDaBarra.hidden;								// A árvore está à mostra?
@@ -610,7 +719,7 @@ TELA_ESTREITA.addEventListener("change", function () {					// Evento disparado q
 });
 
 /* ---------- Funções para o anotacao.js ---------- */
-// Função que liga a barra lateral a um planeta; "acoes" são as funções do anotacao.js que a barra chama: abrir(tipo, id, opcoes), apagar(tipo, id) e avisar(texto)
+// Função que liga a barra lateral a um planeta; "acoes" são as funções do anotacao.js que a barra chama: abrir(tipo, id, opcoes), apagar(tipo, id), avisar(texto) e inserirAnexo(id)
 function iniciarArvore(planetaId, acoes) {
 	arvorePlanetaId = planetaId;										// Planeta da árvore
 	arvoreAcoes = acoes;												// Funções do anotacao.js

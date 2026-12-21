@@ -3,9 +3,21 @@
 
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<!-- viewport-fit=cover: o céu vai até as bordas da tela; o painel se afasta do recorte da câmera e da barrinha de baixo pelo CSS (env(safe-area-inset-*)) -->
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<title>Cadastro — Universo de Anotações</title>
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<!-- Instalação na Tela de Início: nome, ícones e cores do app instalado -->
+	<link rel="manifest" href="manifest.webmanifest">
+	<!-- Cor das barras do sistema e do navegador (a mesma do espaço) -->
+	<meta name="theme-color" content="#05060f">
+	<!-- iPhone e iPad: ícone (sem transparência) e nome curto na Tela de Início -->
+	<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+	<meta name="apple-mobile-web-app-title" content="Anotações">
+	<!-- Aberto pelo ícone, ocupa a tela como um app, com a barra de status preta (o mobile-web-app-capable é o nome novo da mesma marca e evita um aviso do Chrome) -->
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black">
 	<link rel="stylesheet" href="css/style.css">
 </head>
 

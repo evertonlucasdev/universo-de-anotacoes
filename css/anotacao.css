@@ -4,6 +4,8 @@
 /* Página inteira: sem margem, texto branco e o céu atrás */
 body {
 	margin: 0;							/* Tira a margem padrão (a faixa branca) */
+	box-sizing: border-box;				/* O espaço interno de baixo entra na altura mínima (sem rolagem à toa) */
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);	/* No iPhone, o conteúdo fica fora da barra de status, do recorte da câmera e da barrinha de baixo (o céu continua até as bordas); fora dele, tudo vale 0 */
 	min-height: 100vh;					/* Ocupa pelo menos a altura da janela (e cresce com o texto) */
 	font-family: system-ui, sans-serif;	/* Fonte padrão do sistema */
 	color: #fff;						/* Texto branco */

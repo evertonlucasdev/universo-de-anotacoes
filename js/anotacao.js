@@ -19,6 +19,7 @@ const botaoEditar = document.querySelector("#modo-editar");				// Botão que mos
 const campoLeitura = document.querySelector("#leitura");				// <div> com a anotação formatada (Markdown)
 const tituloDoApagar = document.querySelector("#dialogo-titulo");		// Pergunta da janelinha de apagar
 const restoDoApagar = document.querySelector("#dialogo-resto");			// Resto da frase da janelinha (o nome vem antes dele)
+const botaoAnexar = document.querySelector("#anexar");					// Botão "Anexar" (imagens e PDFs; a referência vai para o texto)
 const TITULO_DO_SITE = "Universo de Anotações";						// Final do título da aba do navegador
 const PAGINA_DO_UNIVERSO = "index.html";							// Endereço do Universo (a página principal)
 const ATRASO_SALVAR = 600;											// Milissegundos de pausa na digitação antes de salvar sozinho
@@ -60,12 +61,14 @@ function buscarItemAberto() {
 	return info ? info.planeta : null;									// O planeta (ou null)
 }
 
-// Função que escreve o que há dentro de um planeta ou de uma pasta ("3 notas e 2 pastas"); devolve texto vazio se não há nada
+// Função que escreve o que há dentro de um planeta ou de uma pasta ("3 notas, 2 pastas e 1 arquivo"); devolve texto vazio se não há nada
 function descreverConteudo(conteudo) {
 	const partes = [];													// Pedaços da frase
 	if (conteudo.notas > 0) partes.push(conteudo.notas + (conteudo.notas === 1 ? " nota" : " notas"));	// Quantas notas
 	if (conteudo.pastas > 0) partes.push(conteudo.pastas + (conteudo.pastas === 1 ? " pasta" : " pastas"));	// Quantas pastas
-	return partes.join(" e ");											// Junta os pedaços
+	if (conteudo.arquivos > 0) partes.push(conteudo.arquivos + (conteudo.arquivos === 1 ? " arquivo" : " arquivos"));	// Quantos arquivos
+	if (partes.length <= 1) return partes.join("");						// Nenhum ou um pedaço: não precisa de "e"
+	return partes.slice(0, -1).join(", ") + " e " + partes[partes.length - 1];	// "a, b e c"
 }
 
 // Função que monta o endereço do Universo, da galáxia ou do sistema (o mesmo formato que o navegacao.js lê)
@@ -255,8 +258,9 @@ function mostrarAnotacao() {
 	botaoVoltar.setAttribute("href", destinoVoltar);					// Destino real do link (vale também em nova aba)
 	botaoVoltar.textContent = info.sistema && info.galaxia ? "← Voltar ao sistema" : "← Voltar";	// Texto do botão
 
-	// Liga a barra lateral e abre a nota pedida na URL (ou, sem ela, a anotação principal)
-	iniciarArvore(planetaAbertoId, { abrir: abrirItem, apagar: pedirApagar, avisar: function (texto) { mostrarEstado(texto, true); } });	// Monta a barra lateral (função do arvore.js), que chama estas funções
+	// Liga a barra lateral e os anexos, e abre a nota pedida na URL (ou, sem ela, a anotação principal)
+	iniciarArvore(planetaAbertoId, { abrir: abrirItem, apagar: pedirApagar, avisar: function (texto) { mostrarEstado(texto, true); }, inserirAnexo: inserirAnexoNoTexto });	// Monta a barra lateral (função do arvore.js), que chama estas funções
+	iniciarAnexos(planetaAbertoId, { campoTexto: campoTexto, leitura: campoLeitura, cartao: cartaoAnotacao, pedidoParaOTexto: pedidoParaOTexto, aoAnexar: aoAnexarArquivos, avisar: mostrarEstado });	// Liga os anexos (função do anexos.js), que chamam estas funções
 	const idDaNota = parametros.get("nota");							// Id da nota, vindo de ?nota= (ou null)
 	const nota = idDaNota ? buscarNota(idDaNota) : null;				// A nota (ou null se não houver ou não existir mais)
 	abrirItem(nota ? "nota" : "planeta", nota ? nota.id : info.planeta.id, { inicial: true });	// Abre a nota ou a anotação principal
@@ -327,6 +331,7 @@ function mostrarLeitura() {
 	// O interpretador não deveria falhar, mas, se falhar, o texto continua legível
 	try {
 		campoLeitura.appendChild(montarMarkdown(campoTexto.value));		// Texto formatado (função do markdown.js)
+		prepararAnexosNaLeitura(campoLeitura);							// Imagens e cartões dos arquivos anexados no lugar das marcas (função do anexos.js)
 	} catch (erro) {
 		const simples = document.createElement("p");					// Parágrafo com o texto sem formatação
 		simples.textContent = campoTexto.value;							// Texto puro (textContent: texto seguro)
@@ -412,10 +417,11 @@ botaoEditar.addEventListener("click", function () {						// Evento de clique
 	abrirEdicao(campoTexto.value.length, null);							// Cursor no fim
 });
 
-// Clique na anotação formatada: caixinha de tarefa marca no texto; link abre normalmente; qualquer outro lugar abre a edição, com o cursor na linha clicada
+// Clique na anotação formatada: caixinha de tarefa marca no texto; link abre normalmente; arquivo anexado abre o visualizador (quem cuida é o anexos.js); qualquer outro lugar abre a edição, com o cursor na linha clicada
 campoLeitura.addEventListener("click", function (evento) {				// Evento de clique
 	const alvo = evento.target;											// Elemento clicado
 	if (alvo.closest("a")) return;										// Link: o navegador abre
+	if (alvo.closest(".anexo, .anexo-faltando")) return;				// Arquivo anexado: o anexos.js abre o visualizador
 	// Caixinha de tarefa: marca ou desmarca também no texto
 	if (alvo.matches('input[type="checkbox"]')) {
 		const item = alvo.closest("li");								// Item da tarefa
@@ -430,6 +436,57 @@ campoLeitura.addEventListener("click", function (evento) {				// Evento de cliqu
 	const bloco = alvo.closest("[data-linha]");							// Bloco clicado (parágrafo, título, item...)
 	const posicao = bloco ? posicaoDaLinha(campoTexto.value, Number(bloco.dataset.linha)) : campoTexto.value.length;	// Começo da linha do bloco (ou o fim do texto, se clicou fora de qualquer bloco)
 	abrirEdicao(posicao, evento.clientY);								// Abre a edição com a linha onde estava o clique
+});
+
+/* ---------- Anexos (imagens e PDFs) ---------- */
+// Função que devolve o pedido dos arquivos que vão para o texto aberto: eles entram na pasta da nota aberta (ou direto no planeta) e a referência vai para o texto dela
+function pedidoParaOTexto() {
+	const nota = tipoAtual === "nota" ? buscarNota(anotacaoId) : null;	// A nota aberta (ou null)
+	return { pastaId: nota && nota.pastaId ? nota.pastaId : null, inserir: true, itemId: anotacaoId };	// Pedido
+}
+
+// Função que põe no texto as referências recebidas, uma por linha: na edição, onde está o cursor; na leitura, no fim do texto (num parágrafo novo)
+function inserirReferencias(referencias) {
+	if (anotacaoId === null || referencias.length === 0) return;		// Nada aberto ou nada a pôr
+	const texto = campoTexto.value;										// Texto atual
+	const editando = modoAtual === "editar";							// Está no modo de edição?
+	const inicio = editando ? campoTexto.selectionStart : texto.length;	// Onde começa o trecho trocado (o cursor, ou o fim)
+	const fim = editando ? campoTexto.selectionEnd : texto.length;		// Onde termina (texto selecionado é trocado pelas referências)
+	const antes = texto.slice(0, inicio);								// Texto antes
+	const depois = texto.slice(fim);									// Texto depois
+	let bloco = referencias.join("\n");									// Uma referência por linha
+	if (editando) {														// Na edição
+		if (antes !== "" && !antes.endsWith("\n")) bloco = "\n" + bloco;	// Começa numa linha nova
+		if (depois !== "" && !depois.startsWith("\n")) bloco += "\n";	// O texto de depois continua na linha de baixo
+	} else if (antes.trim() !== "") {									// Na leitura, com texto antes
+		bloco = (antes.endsWith("\n\n") ? "" : (antes.endsWith("\n") ? "\n" : "\n\n")) + bloco;	// Um parágrafo novo no fim
+	}
+	campoTexto.setRangeText(bloco, inicio, fim, "end");					// Põe as referências (o cursor fica depois delas)
+	ajustarAltura(campoTexto);											// Campo do tamanho do texto
+	if (!editando) mostrarLeitura();									// Na leitura, as imagens já aparecem
+	salvarAgora();														// Salva na hora
+}
+
+// Função chamada pelo anexos.js quando os arquivos terminam de ser anexados: mostra os arquivos na barra lateral e, se foi pedido, põe as referências no texto
+function aoAnexarArquivos(fichas, pedido) {
+	if (pedido.pastaId) abrirPastasAteAqui(pedido.pastaId);				// A pasta dos arquivos fica aberta, para eles aparecerem (função do arvore.js)
+	atualizarArvore();													// Redesenha a barra lateral (função do arvore.js)
+	if (pedido.inserir && pedido.itemId === anotacaoId) inserirReferencias(fichas.map(textoDaReferencia));	// Referências no texto (só se ainda é o mesmo item aberto; textoDaReferencia é do anexos.js)
+}
+
+// Função que põe no texto a referência de um arquivo que já está na barra lateral ("Inserir no texto" das ações do arquivo)
+function inserirAnexoNoTexto(id) {
+	const ficha = carregar().arquivos.find(function (a) { return a.id === id; });	// A ficha do arquivo (função do dados.js)
+	if (!ficha) {														// Apagado em outra aba
+		atualizarArvore();												// Mostra a barra lateral como está de verdade
+		return;															// Para aqui
+	}
+	inserirReferencias([textoDaReferencia(ficha)]);						// Põe a referência
+}
+
+// Botão "Anexar": abre o seletor de arquivos; os arquivos entram junto do item aberto e a referência vai para o texto
+botaoAnexar.addEventListener("click", function () {						// Evento de clique
+	escolherArquivos(pedidoParaOTexto());								// Abre o seletor (função do anexos.js)
 });
 
 /* ---------- Eventos dos campos ---------- */
@@ -537,11 +594,29 @@ function reabrirSeItemSumiu() {
 	return true;														// Avisa que reabriu
 }
 
-// Função que mostra, na janelinha de confirmação, o que será apagado (o planeta, uma nota ou uma pasta) e abre a janelinha
+// Função que devolve os ids dos arquivos que vão embora junto com um item (o próprio arquivo, os da pasta e das subpastas, ou todos os do planeta)
+function arquivosQueVaoJunto(tipo, id) {
+	const dados = carregar();											// Tudo o que está salvo (função do dados.js)
+	if (tipo === "arquivo") return [id];								// O próprio arquivo
+	if (tipo === "planeta") return dados.arquivos.filter(function (a) { return a.planetaId === id; }).map(function (a) { return a.id; });	// Todos os do planeta
+	if (tipo === "pasta") {												// Os da pasta e das pastas de dentro dela
+		const pastas = idsDaPastaEDescendentes(dados, id);				// A pasta e as de dentro (função do dados.js)
+		return dados.arquivos.filter(function (a) { return pastas.has(a.pastaId); }).map(function (a) { return a.id; });	// Arquivos dessas pastas
+	}
+	return [];															// Uma nota não tem arquivos dentro
+}
+
+// Função que apaga o conteúdo dos arquivos no IndexedDB, sem esperar (se falhar, a faxina do arquivos.js apaga depois)
+function apagarConteudos(ids) {
+	ids.forEach(function (id) { apagarConteudo(id).catch(function () {}); });	// Apaga cada um (função do arquivos.js)
+}
+
+// Função que mostra, na janelinha de confirmação, o que será apagado (o planeta, uma nota, uma pasta ou um arquivo) e abre a janelinha
 function pedirApagar(tipo, id) {
 	salvarAgora();														// Salva o que estiver pendente (para a janelinha mostrar o nome de agora)
 	const dados = carregar();											// Tudo o que está salvo (função do dados.js)
-	const item = tipo === "pasta" ? dados.pastas.find(function (p) { return p.id === id; }) : (tipo === "nota" ? dados.notas.find(function (n) { return n.id === id; }) : dados.planetas.find(function (p) { return p.id === id; }));	// O que será apagado
+	const listas = { planeta: dados.planetas, nota: dados.notas, pasta: dados.pastas, arquivo: dados.arquivos };	// Onde procurar cada tipo
+	const item = listas[tipo].find(function (x) { return x.id === id; });	// O que será apagado
 	// Uma nota ou pasta que já foi apagada (em outra aba) não tem o que perguntar: só mostra a barra lateral como está de verdade
 	if (!item && tipo !== "planeta") {
 		if (!reabrirSeItemSumiu()) atualizarArvore();					// Se era o item aberto, abre a anotação principal; senão só redesenha a barra lateral (função do arvore.js)
@@ -552,9 +627,11 @@ function pedirApagar(tipo, id) {
 	const dentro = tipo === "pasta" ? contarConteudoDaPasta(id) : (tipo === "planeta" ? contarConteudoDoPlaneta(id) : { pastas: 0, notas: 0 });	// O que há dentro (só o planeta e as pastas têm conteúdo; função do dados.js)
 	const conteudo = descreverConteudo(dentro);							// Frase com o que há dentro (vazia se não há nada)
 	alvoDoApagar = { tipo: tipo, id: id };								// Guarda o que a janelinha vai apagar
-	tituloDoApagar.textContent = tipo === "pasta" ? "Apagar esta pasta?" : (tipo === "nota" ? "Apagar esta nota?" : "Apagar esta anotação?");	// Pergunta (textContent: texto seguro)
+	const perguntas = { planeta: "Apagar esta anotação?", nota: "Apagar esta nota?", pasta: "Apagar esta pasta?", arquivo: "Apagar este arquivo?" };	// Pergunta de cada tipo
+	tituloDoApagar.textContent = perguntas[tipo];						// Pergunta (textContent: texto seguro)
 	dialogoNome.textContent = "“" + nomeDoItem + "”";					// Nome na pergunta (textContent: texto seguro)
-	restoDoApagar.textContent = " será apagada para sempre" + (conteudo ? ", junto com " + conteudo : "") + ". Não dá para desfazer.";	// Resto da frase, dizendo o que mais vai junto
+	if (tipo === "arquivo") restoDoApagar.textContent = " será apagado para sempre. Onde ele aparece no texto, vai ficar o aviso “Arquivo apagado”. Não dá para desfazer.";	// Arquivo (palavra masculina) e o que acontece no texto
+	else restoDoApagar.textContent = " será apagada para sempre" + (conteudo ? ", junto com " + conteudo : "") + ". Não dá para desfazer.";	// Resto da frase, dizendo o que mais vai junto
 	dialogoApagar.showModal();											// Abre a janelinha, travando a página de trás (o foco vai para "Cancelar")
 }
 
@@ -563,6 +640,7 @@ function apagarAlvo() {
 	const alvo = alvoDoApagar;											// O que será apagado
 	if (!alvo) return;													// Nada escolhido: nada a fazer
 	alvoDoApagar = null;												// Esta confirmação é usada uma vez só
+	const conteudos = arquivosQueVaoJunto(alvo.tipo, alvo.id);			// Arquivos que vão embora junto (o conteúdo deles é apagado depois das fichas)
 	// Apagar o planeta: é o que o botão "Apagar anotação" faz
 	if (alvo.tipo === "planeta") {
 		const idAberto = anotacaoId;									// Guarda o id aberto, para voltar atrás se a gravação falhar
@@ -571,30 +649,36 @@ function apagarAlvo() {
 		anotacaoId = null;												// Desliga o salvamento (senão ele recriaria a anotação ao sair da página)
 		// O localStorage pode recusar a gravação
 		try {
-			deletarPlaneta(alvo.id);									// Apaga a anotação, com as pastas e notas dela (função do dados.js)
+			deletarPlaneta(alvo.id);									// Apaga a anotação, com as pastas, notas e arquivos dela (função do dados.js)
 		} catch (erro) {
 			anotacaoId = idAberto;										// Não apagou: a anotação continua aberta e editável
 			dialogoApagar.close();										// Fecha a janelinha
 			mostrarEstado("Não foi possível apagar (armazenamento indisponível?)", true);	// Avisa o problema
 			return;														// Fica na página
 		}
+		apagarConteudos(conteudos);										// Apaga o conteúdo dos arquivos dela
 		dialogoApagar.close();											// Fecha a janelinha
 		voltar(true);													// Volta ao sistema (sem deixar a anotação apagada no histórico)
 		return;															// Nada mais a fazer
 	}
-	// Apagar uma nota ou uma pasta (com tudo o que há dentro dela)
+	// Apagar uma nota, uma pasta (com tudo o que há dentro dela) ou um arquivo
 	// O localStorage pode recusar a gravação
 	try {
 		if (alvo.tipo === "pasta") deletarPasta(alvo.id);				// Apaga a pasta e o que há dentro dela (função do dados.js)
+		else if (alvo.tipo === "arquivo") deletarArquivo(alvo.id);		// Apaga a ficha do arquivo (função do dados.js)
 		else deletarNota(alvo.id);										// Apaga a nota (função do dados.js)
 	} catch (erro) {
 		dialogoApagar.close();											// Fecha a janelinha
 		mostrarEstado("Não foi possível apagar (armazenamento indisponível?)", true);	// Avisa o problema
 		return;															// Fica na página
 	}
+	apagarConteudos(conteudos);											// Apaga o conteúdo dos arquivos que foram junto
 	dialogoApagar.close();												// Fecha a janelinha
 	// A nota aberta pode ter sido apagada (ela mesma ou a pasta dela): então abre a anotação principal; senão só redesenha a barra lateral
-	if (!reabrirSeItemSumiu()) atualizarArvore();						// Redesenha a barra lateral (função do arvore.js)
+	if (!reabrirSeItemSumiu()) {										// O item aberto continua existindo
+		atualizarArvore();												// Redesenha a barra lateral (função do arvore.js)
+		if (conteudos.length > 0 && modoAtual === "ler") mostrarLeitura();	// Imagens apagadas que apareciam no texto viram o aviso "Arquivo apagado"
+	}
 	// O botão de onde a janelinha foi aberta (os três pontinhos do item apagado) sumiu: o foco não pode ficar perdido
 	if (document.activeElement === null || document.activeElement === document.body) focarNoPlanetaDaArvore();	// Foco na anotação principal da barra lateral (função do arvore.js)
 }

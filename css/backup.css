@@ -157,6 +157,66 @@
 	display: none !important;			/* Escondido de verdade */
 }
 
+/* ---------- Exportar: as duas opções ---------- */
+/* Cada opção (leve e completo): o texto e o botão, com espaço entre uma e outra */
+.opcao-de-backup {
+	margin: 0 0 20px;					/* Espaço embaixo */
+}
+.secao .opcao-de-backup p {
+	margin-bottom: 10px;				/* Texto mais perto do botão */
+}
+
+/* Backup completo pronto: painel escuro, como a prévia da importação */
+.backup-pronto {
+	margin-top: 12px;					/* Espaço em cima */
+	padding: 14px 18px;					/* Espaço interno */
+	border-radius: 18px;				/* Cantos arredondados */
+	background: rgb(10 12 28 / 0.4);	/* Camada escura translúcida */
+	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
+}
+.secao .backup-pronto p {
+	margin-bottom: 12px;				/* Espaço até os botões */
+	font-size: 15px;					/* Texto um pouco menor */
+	overflow-wrap: anywhere;			/* Quebra o nome comprido do arquivo */
+}
+
+/* O atributo hidden precisa vencer o display dos botões (.botao é inline-block) */
+.secao .botao[hidden],
+.backup-pronto[hidden] {
+	display: none !important;			/* Escondido de verdade */
+}
+
+/* ---------- Espaço e proteção ---------- */
+/* Caixinha "Reduzir as fotos": caixa e texto lado a lado */
+.opcao {
+	display: flex;						/* Lado a lado */
+	align-items: center;				/* Alinha na altura */
+	gap: 10px;							/* Espaço entre a caixa e o texto */
+	margin: 20px 0 6px;					/* Espaço em cima e embaixo */
+	font-size: 16px;					/* Tamanho do texto */
+	cursor: pointer;					/* Mãozinha */
+}
+.opcao input {
+	width: 20px;						/* Caixa maior que a padrão */
+	height: 20px;						/* Caixa maior que a padrão */
+	margin: 0;							/* Sem margem padrão */
+	accent-color: #9fb6ff;				/* Azul claro quando marcada */
+	cursor: pointer;					/* Mãozinha */
+}
+
+/* Explicação abaixo da caixinha: texto menor e apagado */
+.secao .detalhe {
+	font-size: 14px;					/* Texto menor */
+	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
+}
+
+/* Telas de toque: a linha da caixinha ganha altura de uns 44px */
+@media (pointer: coarse) {
+	.opcao {
+		min-height: 44px;				/* Altura da área de toque */
+	}
+}
+
 /* ---------- Telas estreitas ---------- */
 /* Em telas estreitas o cartão usa menos espaço interno */
 @media (max-width: 600px) {

@@ -1,8 +1,13 @@
-/* Página de backup: exporta os dados para um arquivo .json e importa de outro aparelho, juntando pelo id (usa dados.js) */
+/* Página de backup: exporta os dados num .json (backup leve) ou num .zip com os arquivos anexados (backup completo), importa de outro aparelho juntando pelo id e mostra o espaço usado (usa dados.js, arquivos.js e zip.js) */
 
 /* ---------- Elementos e constantes ---------- */
 const resumoLocal = document.querySelector("#resumo-local");					// <p> com a quantidade de itens deste aparelho
-const botaoExportar = document.querySelector("#botao-exportar");				// Botão "Baixar backup"
+const botaoExportar = document.querySelector("#botao-exportar");				// Botão "Baixar backup leve"
+const botaoExportarCompleto = document.querySelector("#botao-exportar-completo");	// Botão "Preparar backup completo"
+const caixaBackupPronto = document.querySelector("#backup-pronto");				// Caixa que aparece quando o backup completo fica pronto
+const textoBackupPronto = document.querySelector("#texto-backup-pronto");		// Frase com o nome e o tamanho do backup pronto
+const linkBaixarCompleto = document.querySelector("#link-baixar-completo");		// Link "Baixar" do backup completo
+const botaoCompartilharCompleto = document.querySelector("#botao-compartilhar-completo");	// Botão "Compartilhar" do backup completo (só onde o aparelho permite)
 const mensagemExportar = document.querySelector("#mensagem-exportar");			// Resultado da exportação
 const campoArquivo = document.querySelector("#arquivo");						// <input type="file"> (invisível)
 const mensagemImportar = document.querySelector("#mensagem-importar");			// Resultado da leitura e da importação
@@ -10,19 +15,34 @@ const caixaPrevia = document.querySelector("#previa");							// Caixa com o resu
 const previaArquivo = document.querySelector("#previa-arquivo");				// Nome e data do arquivo escolhido
 const previaContagens = document.querySelector("#previa-contagens");			// Lista de contagens por tipo
 const previaIgnorados = document.querySelector("#previa-ignorados");			// Aviso sobre itens que não podem entrar
+const previaConteudos = document.querySelector("#previa-conteudos");			// O que acontece com o conteúdo dos arquivos anexados
 const previaAnotacoes = document.querySelector("#previa-anotacoes");			// Lista de anotações que entram ou são atualizadas
 const botaoCancelarImportacao = document.querySelector("#botao-cancelar-importacao");	// Botão "Cancelar" da prévia
 const botaoAplicarImportacao = document.querySelector("#botao-aplicar-importacao");		// Botão "Aplicar importação" da prévia
+const espacoArquivos = document.querySelector("#espaco-arquivos");				// Quantos arquivos estão anexados e quanto somam
+const espacoNavegador = document.querySelector("#espaco-navegador");			// Quanto o navegador usa e quanto pode usar
+const espacoProtecao = document.querySelector("#espaco-protecao");				// Se os dados estão protegidos contra a limpeza automática
+const botaoProtecao = document.querySelector("#botao-protecao");				// Botão "Pedir proteção ao navegador"
+const mensagemProtecao = document.querySelector("#mensagem-protecao");			// Resultado do pedido de proteção
+const avisoIphone = document.querySelector("#aviso-iphone");					// Aviso dos 7 dias do Safari (só no iPhone e no iPad)
+const notaAppInstalado = document.querySelector("#nota-app-instalado");			// Nota sobre o app instalado na Tela de Início (só no iPhone e no iPad)
+const caixaReduzirFotos = document.querySelector("#reduzir-fotos");				// Caixinha "Reduzir as fotos ao anexar"
 const FORMATO_BACKUP = "anotaverso";											// Nome que identifica um arquivo deste app
-const VERSAO_BACKUP = 3;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número; a versão 2 acrescentou a vaga de cada anotação e a versão 3 acrescentou as pastas e as notas; arquivos das versões 1 e 2 continuam aceitos)
-const TAMANHO_MAXIMO_BACKUP = 20 * 1024 * 1024;									// Tamanho máximo do arquivo aceito (20 MB)
+const VERSAO_BACKUP = 4;														// Versão do formato do arquivo (se o formato mudar um dia, sobe este número; a versão 2 acrescentou a vaga de cada anotação, a 3 as pastas e as notas e a 4 as fichas dos arquivos anexados; arquivos das versões anteriores continuam aceitos)
+const TAMANHO_MAXIMO_BACKUP = 20 * 1024 * 1024;									// Tamanho máximo do .json aceito (20 MB), sozinho ou dentro do .zip
+const NOME_DO_JSON_NO_ZIP = "anotaverso.json";									// Nome do .json dentro do .zip do backup completo
 const MAXIMO_ANOTACOES_NA_PREVIA = 10;											// Quantas anotações aparecem na lista da prévia
 const MAXIMO_TAMANHO_ID = 200;													// Tamanho máximo de um id aceito
-const TIPOS_DO_BACKUP = ["galaxias", "sistemas", "planetas", "pastas", "notas"];	// Os tipos de item do arquivo, em ordem (cada tipo só depende dos que vêm antes dele)
+const TIPOS_DO_BACKUP = ["galaxias", "sistemas", "planetas", "pastas", "notas", "arquivos"];	// Os tipos de item do arquivo, em ordem (cada tipo só depende dos que vêm antes dele)
+const EH_IPHONE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);	// iPhone ou iPad (o iPad novo se apresenta como Mac, mas tem tela de toque)
+const ABERTO_COMO_APP = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;	// Aberto pelo ícone da Tela de Início, como app
 
 /* ---------- Estado ---------- */
 let backupPendente = null;														// Conteúdo já validado do arquivo escolhido, esperando a confirmação (null quando não há)
 let nomeDoArquivoPendente = "";													// Nome do arquivo escolhido (para mostrar na prévia)
+let zipPendente = null;															// Quando o arquivo escolhido é um .zip: { arquivo, indice } (null para .json)
+let enderecoDoBackupPronto = null;												// Endereço temporário do backup completo pronto
+let backupParaCompartilhar = null;												// O backup completo pronto, para o "Compartilhar" (File)
 
 /* ---------- Mensagens ---------- */
 // Função que escreve uma mensagem num lugar; "aviso" true deixa a mensagem destacada (algo deu errado)
@@ -36,10 +56,15 @@ function contar(quantidade, singular, plural) {
 	return quantidade + " " + (quantidade === 1 ? singular : plural);			// Número e palavra no singular ou no plural
 }
 
+// Função que soma o tamanho (em bytes) de uma lista de fichas de arquivos
+function somarTamanhos(fichas) {
+	return fichas.reduce(function (soma, ficha) { return soma + (ficha.tamanho || 0); }, 0);	// Soma
+}
+
 // Função que atualiza a frase com a quantidade de itens guardados neste aparelho
 function mostrarResumoLocal() {
 	const dados = carregar();													// Tudo o que está salvo (função do dados.js)
-	resumoLocal.textContent = "Neste aparelho: " + contar(dados.galaxias.length, "galáxia", "galáxias") + ", " + contar(dados.sistemas.length, "sistema", "sistemas") + ", " + contar(dados.planetas.length, "anotação", "anotações") + ", " + contar(dados.pastas.length, "pasta", "pastas") + " e " + contar(dados.notas.length, "nota", "notas") + ".";	// Frase com as cinco contagens
+	resumoLocal.textContent = "Neste aparelho: " + contar(dados.galaxias.length, "galáxia", "galáxias") + ", " + contar(dados.sistemas.length, "sistema", "sistemas") + ", " + contar(dados.planetas.length, "anotação", "anotações") + ", " + contar(dados.pastas.length, "pasta", "pastas") + ", " + contar(dados.notas.length, "nota", "notas") + " e " + contar(dados.arquivos.length, "arquivo", "arquivos") + (dados.arquivos.length > 0 ? " (" + formatarTamanho(somarTamanhos(dados.arquivos)) + ")" : "") + ".";	// Frase com as seis contagens
 }
 
 /* ---------- Exportar ---------- */
@@ -51,26 +76,35 @@ function dataDeHoje() {
 	return agora.getFullYear() + "-" + mes + "-" + dia;							// Data pronta
 }
 
-// Função que monta o conteúdo do arquivo de backup
-function montarArquivoDeBackup() {
-	const dados = carregar();													// Tudo o que está salvo (função do dados.js)
+// Função que monta o conteúdo do .json do backup (o mesmo no backup leve e dentro do .zip do completo)
+function montarArquivoDeBackup(dados) {
 	return {																	// Objeto que vira o arquivo .json
 		app: FORMATO_BACKUP,													// Identifica o app
 		versao: VERSAO_BACKUP,													// Versão do formato
 		exportadoEm: new Date().toISOString(),									// Quando o backup foi feito
-		dados: { galaxias: dados.galaxias, sistemas: dados.sistemas, planetas: dados.planetas, pastas: dados.pastas, notas: dados.notas }	// Os dados em si
+		dados: { galaxias: dados.galaxias, sistemas: dados.sistemas, planetas: dados.planetas, pastas: dados.pastas, notas: dados.notas, arquivos: dados.arquivos }	// Os dados em si (dos arquivos, só as fichas)
 	};
 }
 
-// Função que baixa o arquivo de backup
+// Função que devolve o caminho de um arquivo anexado dentro do .zip ("arquivos/<id>.jpg")
+function caminhoNoZip(ficha) {
+	return "arquivos/" + ficha.id + "." + extensaoDoTipo(ficha.tipo);			// Pasta, id e extensão (extensaoDoTipo é do arquivos.js)
+}
+
+// Função que diz se há algo para exportar
+function haAlgoParaExportar(dados) {
+	return dados.galaxias.length + dados.sistemas.length + dados.planetas.length > 0;	// Pelo menos uma galáxia, sistema ou anotação
+}
+
+// Função que baixa o backup leve (.json, sem o conteúdo dos arquivos)
 function baixarBackup() {
 	const dados = carregar();													// Tudo o que está salvo
 	// Sem nada salvo, não há o que exportar
-	if (dados.galaxias.length + dados.sistemas.length + dados.planetas.length === 0) {
+	if (!haAlgoParaExportar(dados)) {
 		escreverMensagem(mensagemExportar, "Ainda não há nada para exportar.", true);	// Avisa
 		return;																	// Nada a fazer
 	}
-	const texto = JSON.stringify(montarArquivoDeBackup(), null, 2);				// Conteúdo do arquivo, com recuo de 2 espaços para ficar legível
+	const texto = JSON.stringify(montarArquivoDeBackup(dados), null, 2);		// Conteúdo do arquivo, com recuo de 2 espaços para ficar legível
 	const arquivo = new Blob([texto], { type: "application/json" });			// "Arquivo" na memória do navegador
 	const endereco = URL.createObjectURL(arquivo);								// Endereço temporário desse arquivo
 	const link = document.createElement("a");									// Link invisível usado para disparar o download
@@ -80,10 +114,87 @@ function baixarBackup() {
 	link.click();																// Dispara o download
 	link.remove();																// Tira o link da página
 	setTimeout(function () { URL.revokeObjectURL(endereco); }, 1000);			// Depois de um instante, libera o arquivo temporário da memória
-	escreverMensagem(mensagemExportar, "Backup baixado: " + link.download + ".", false);	// Avisa que deu certo
+	const deFora = dados.arquivos.length > 0 ? " " + contar(dados.arquivos.length, "arquivo anexado ficou", "arquivos anexados ficaram") + " de fora: para levá-los, use o backup completo." : "";	// Lembrete dos arquivos
+	escreverMensagem(mensagemExportar, "Backup leve baixado: " + link.download + "." + deFora, false);	// Avisa que deu certo
 }
 
-botaoExportar.addEventListener("click", baixarBackup);							// Clique em "Baixar backup"
+// Função que esconde a caixa do backup completo pronto e solta o arquivo da memória
+function limparBackupPronto() {
+	caixaBackupPronto.hidden = true;											// Esconde a caixa
+	if (enderecoDoBackupPronto) URL.revokeObjectURL(enderecoDoBackupPronto);	// Libera o endereço temporário
+	enderecoDoBackupPronto = null;												// Sem endereço
+	backupParaCompartilhar = null;												// Nada a compartilhar
+	linkBaixarCompleto.removeAttribute("href");									// Sem destino
+	botaoCompartilharCompleto.hidden = true;									// Esconde "Compartilhar"
+}
+
+// Função que prepara o backup completo (.zip com o .json e o conteúdo de cada arquivo) e mostra os botões "Baixar" e "Compartilhar"
+// O .zip é montado arquivo por arquivo, sem ler tudo para a memória de uma vez (importante no celular)
+async function prepararBackupCompleto() {
+	const dados = carregar();													// Tudo o que está salvo
+	if (!haAlgoParaExportar(dados)) {											// Nada a exportar
+		escreverMensagem(mensagemExportar, "Ainda não há nada para exportar.", true);	// Avisa
+		return;																	// Para aqui
+	}
+	limparBackupPronto();														// Esquece o backup preparado antes
+	botaoExportarCompleto.disabled = true;										// Evita preparar dois ao mesmo tempo
+	escreverMensagem(mensagemExportar, "Preparando o backup completo…", false);	// Progresso
+	// Ler os arquivos e montar o .zip pode falhar (armazenamento indisponível, backup grande demais)
+	try {
+		let guardados = new Set();												// Ids dos conteúdos que estão neste aparelho
+		// O armazenamento de arquivos pode estar indisponível: aí o .zip leva só o .json
+		try {
+			guardados = new Set(await listarIdsDosConteudos());					// Ids guardados (função do arquivos.js)
+		} catch (erro) {
+			guardados = new Set();												// Nenhum
+		}
+		const texto = JSON.stringify(montarArquivoDeBackup(dados), null, 2);	// O .json, igual ao do backup leve
+		const entradas = [{ nome: NOME_DO_JSON_NO_ZIP, conteudo: new Blob([texto], { type: "application/json" }) }];	// Primeiro arquivo do .zip: o .json
+		let faltando = 0;														// Arquivos cuja ficha existe, mas o conteúdo não está neste aparelho
+		for (const ficha of dados.arquivos) {									// Para cada arquivo anexado
+			let blob = null;													// Conteúdo
+			if (guardados.has(ficha.id)) blob = await lerConteudo(ficha.id);	// Lê (função do arquivos.js)
+			if (!blob) {														// Não está aqui (veio de um backup leve, por exemplo)
+				faltando++;														// Conta
+				continue;														// Segue sem ele
+			}
+			entradas.push({ nome: caminhoNoZip(ficha), conteudo: blob });		// Entra no .zip
+		}
+		const zip = await montarZip(entradas, function (feitos, total) {		// Monta o .zip (função do zip.js)
+			escreverMensagem(mensagemExportar, "Preparando o backup completo… " + feitos + " de " + total, false);	// Progresso
+		});
+		const nome = "anotaverso-completo-" + dataDeHoje() + ".zip";			// Nome do arquivo
+		enderecoDoBackupPronto = URL.createObjectURL(zip);						// Endereço temporário do .zip
+		linkBaixarCompleto.href = enderecoDoBackupPronto;						// "Baixar" aponta para ele...
+		linkBaixarCompleto.download = nome;										// ...e salva com este nome
+		// Alguns navegadores não criam File
+		try {
+			const arquivo = new File([zip], nome, { type: "application/zip" });	// O .zip com nome, para compartilhar
+			if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {	// O aparelho sabe compartilhar este arquivo (iPhone, em geral)
+				backupParaCompartilhar = arquivo;								// Guarda
+				botaoCompartilharCompleto.hidden = false;						// Mostra "Compartilhar"
+			}
+		} catch (erro) {
+			// Sem "Compartilhar": o "Baixar" continua
+		}
+		textoBackupPronto.textContent = "Pronto: " + nome + " (" + formatarTamanho(zip.size) + ")." + (faltando > 0 ? " " + contar(faltando, "arquivo não está", "arquivos não estão") + " neste aparelho e " + (faltando === 1 ? "ficou" : "ficaram") + " de fora." : "");	// Nome, tamanho e o que ficou de fora
+		caixaBackupPronto.hidden = false;										// Mostra a caixa
+		escreverMensagem(mensagemExportar, "", false);							// Sem mensagem de progresso
+	} catch (erro) {
+		escreverMensagem(mensagemExportar, erro.message || "Não foi possível preparar o backup completo.", true);	// Avisa o problema
+	} finally {
+		botaoExportarCompleto.disabled = false;									// Libera o botão
+	}
+}
+
+botaoExportar.addEventListener("click", baixarBackup);							// Clique em "Baixar backup leve"
+botaoExportarCompleto.addEventListener("click", prepararBackupCompleto);		// Clique em "Preparar backup completo"
+botaoCompartilharCompleto.addEventListener("click", function () {				// Clique em "Compartilhar": menu do sistema (no iPhone, "Salvar em Arquivos")
+	if (!backupParaCompartilhar) return;										// Nada a compartilhar
+	navigator.share({ files: [backupParaCompartilhar], title: backupParaCompartilhar.name }).catch(function (erro) {	// Abre o menu
+		if (erro && erro.name !== "AbortError") escreverMensagem(mensagemExportar, "Não foi possível compartilhar. Use o botão Baixar.", true);	// Desistir não é problema; outro erro, sim
+	});
+});
 
 /* ---------- Importar: leitura e validação ---------- */
 // Função que lança um erro com a mensagem recebida (usada na validação para parar no primeiro problema)
@@ -113,7 +224,12 @@ function conferirVaga(valor) {
 	return Number.isSafeInteger(valor) && valor >= 1 ? valor : undefined;		// Só aceita número inteiro a partir de 1
 }
 
-// Função que confere um id que pode faltar: devolve null se ele não existir (ou vier vazio) e o id conferido se existir; serve para a pasta onde uma pasta ou uma nota está (sem ela, o item fica direto no anotação)
+// Função que diz se uma medida de imagem (largura ou altura, em pixels) é válida
+function medidaValida(valor) {
+	return Number.isSafeInteger(valor) && valor >= 1 && valor <= 100000;		// Inteiro positivo de tamanho razoável
+}
+
+// Função que confere um id que pode faltar: devolve null se ele não existir (ou vier vazio) e o id conferido se existir; serve para a pasta onde uma pasta, uma nota ou um arquivo está (sem ela, o item fica direto na anotação)
 function conferirIdOpcional(valor, onde) {
 	if (valor === undefined || valor === null || valor === "") return null;		// Sem id: direto na anotação
 	return conferirId(valor, onde);												// Com id: ele precisa ser válido
@@ -158,7 +274,7 @@ function conferirLista(lista, nomeDoTipo, limpar) {
 	});
 }
 
-// Função que lê o texto de um arquivo de backup e devolve { exportadoEm, galaxias, sistemas, planetas, pastas, notas } já validados; lança erro se algo estiver errado
+// Função que lê o texto de um arquivo de backup e devolve { exportadoEm, galaxias, sistemas, planetas, pastas, notas, arquivos } já validados; lança erro se algo estiver errado
 function validarBackup(texto) {
 	let bruto;																	// Conteúdo lido do arquivo
 	// O texto pode não ser um JSON válido
@@ -187,6 +303,7 @@ function validarBackup(texto) {
 	});
 	const listaDePastas = dados.pastas === undefined ? [] : dados.pastas;		// Arquivos das versões 1 e 2 não têm pastas
 	const listaDeNotas = dados.notas === undefined ? [] : dados.notas;			// Arquivos das versões 1 e 2 não têm notas
+	const listaDeArquivos = dados.arquivos === undefined ? [] : dados.arquivos;	// Arquivos das versões 1 a 3 não têm arquivos anexados
 	const pastas = ordenarPastasPorPai(conferirLista(listaDePastas, "pastas", function (item, onde) {	// Pastas (em ordem: cada pasta depois da pasta onde ela está)
 		return { id: conferirId(item.id, onde), planetaId: conferirId(item.planetaId, onde), paiId: conferirIdOpcional(item.paiId, onde), nome: conferirNome(item.nome, onde), criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
 	}));
@@ -194,7 +311,23 @@ function validarBackup(texto) {
 		if (item.texto !== undefined && typeof item.texto !== "string") recusar(onde + ": texto inválido.");	// Texto que não é texto: recusa
 		return { id: conferirId(item.id, onde), planetaId: conferirId(item.planetaId, onde), pastaId: conferirIdOpcional(item.pastaId, onde), nome: conferirNome(item.nome, onde), texto: item.texto || "", criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
 	});
-	return { exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : "", galaxias: galaxias, sistemas: sistemas, planetas: planetas, pastas: pastas, notas: notas };	// Conteúdo validado
+	const arquivos = conferirLista(listaDeArquivos, "arquivos", function (item, onde) {	// Fichas dos arquivos anexados
+		if (!ARQ_TIPOS[item.tipo]) recusar(onde + ": formato de arquivo desconhecido.");	// Só os formatos que o app guarda (ARQ_TIPOS é do arquivos.js)
+		if (!Number.isSafeInteger(item.tamanho) || item.tamanho < 0) recusar(onde + ": tamanho inválido.");	// Tamanho que não é número: recusa
+		const limpo = { id: conferirId(item.id, onde), planetaId: conferirId(item.planetaId, onde), pastaId: conferirIdOpcional(item.pastaId, onde), nome: conferirNome(item.nome, onde), tipo: item.tipo, tamanho: item.tamanho, criadoEm: conferirData(item.criadoEm), atualizadoEm: conferirData(item.atualizadoEm) };	// Cópia limpa
+		if (medidaValida(item.largura) && medidaValida(item.altura)) {			// Imagem com medidas válidas
+			limpo.largura = item.largura;										// Largura
+			limpo.altura = item.altura;											// Altura
+		}
+		return limpo;															// Cópia limpa
+	});
+	return { exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : "", galaxias: galaxias, sistemas: sistemas, planetas: planetas, pastas: pastas, notas: notas, arquivos: arquivos };	// Conteúdo validado
+}
+
+// Função que diz se um arquivo é um .zip (pelos primeiros bytes, "PK")
+async function ehZip(arquivo) {
+	const inicio = new Uint8Array(await arquivo.slice(0, 4).arrayBuffer());		// Primeiros 4 bytes
+	return inicio[0] === 0x50 && inicio[1] === 0x4B && (inicio[2] === 0x03 || inicio[2] === 0x05) && (inicio[3] === 0x04 || inicio[3] === 0x06);	// "PK\3\4" (com arquivos) ou "PK\5\6" (vazio)
 }
 
 /* ---------- Importar: comparação ---------- */
@@ -214,12 +347,13 @@ function classificarItem(doArquivo, doAparelho, campos) {
 
 // Função que compara o conteúdo do arquivo com os dados do aparelho e devolve o plano da importação (sem alterar nada)
 function calcularImportacao(dadosDoAparelho, backup) {
-	const tipos = [																// Os cinco tipos, em ordem (cada tipo só depende dos que vêm antes: galáxia, sistema, anotação, pasta e nota)
+	const tipos = [																// Os seis tipos, em ordem (cada tipo só depende dos que vêm antes: galáxia, sistema, anotação, pasta, nota e arquivo)
 		{ chave: "galaxias", campos: ["nome"], pais: [] },						// Galáxias não têm pai
 		{ chave: "sistemas", campos: ["nome", "galaxiaId"], pais: [{ campo: "galaxiaId", tipo: "galaxias" }] },	// Sistema precisa da galáxia
 		{ chave: "planetas", campos: ["nome", "texto", "sistemaId"], pais: [{ campo: "sistemaId", tipo: "sistemas" }] },	// Anotação precisa do sistema
 		{ chave: "pastas", campos: ["nome", "planetaId", "paiId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "paiId", tipo: "pastas", opcional: true }] },	// Pasta precisa da anotação e, se estiver dentro de outra pasta, dessa pasta
-		{ chave: "notas", campos: ["nome", "texto", "planetaId", "pastaId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "pastaId", tipo: "pastas", opcional: true }] }	// Nota precisa da anotação e, se estiver dentro de uma pasta, dessa pasta
+		{ chave: "notas", campos: ["nome", "texto", "planetaId", "pastaId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "pastaId", tipo: "pastas", opcional: true }] },	// Nota precisa da anotação e, se estiver dentro de uma pasta, dessa pasta
+		{ chave: "arquivos", campos: ["nome", "planetaId", "pastaId"], pais: [{ campo: "planetaId", tipo: "planetas" }, { campo: "pastaId", tipo: "pastas", opcional: true }] }	// Arquivo, como a nota (o conteúdo nunca muda: só o nome e o lugar)
 	];
 	const plano = {};															// Resultado: uma entrada por tipo
 	const idsExistentes = {};													// Ids que existirão depois da importação, por tipo (os do aparelho mais os novos)
@@ -229,7 +363,7 @@ function calcularImportacao(dadosDoAparelho, backup) {
 		idsExistentes[tipo.chave] = new Set(doAparelho.keys());					// Começa com os ids do aparelho
 		plano[tipo.chave] = { novas: [], atualizadas: [], iguais: 0, semOrigem: 0, campos: tipo.campos };	// Resultado deste tipo
 		backup[tipo.chave].forEach(function (item) {							// Para cada item do arquivo
-			// Os pais (galáxia, sistema, anotação e pasta) precisam existir no aparelho ou entrar junto; só a pasta onde uma pasta ou uma nota está pode faltar (então o item fica direto na anotação)
+			// Os pais (galáxia, sistema, anotação e pasta) precisam existir no aparelho ou entrar junto; só a pasta onde uma pasta, nota ou arquivo está pode faltar (então o item fica direto na anotação)
 			const semPai = tipo.pais.some(function (pai) {						// Algum pai que falta?
 				const valor = item[pai.campo];									// Id do pai
 				if (pai.opcional && !valor) return false;						// Pai opcional que não foi informado: está tudo certo
@@ -250,12 +384,33 @@ function calcularImportacao(dadosDoAparelho, backup) {
 			}
 		});
 	});
+	plano.idsDeArquivosQueFicam = idsExistentes.arquivos;						// Arquivos que existirão depois da importação (para saber de quais o conteúdo precisa vir)
 	return plano;																// Plano pronto
 }
 
-// Função que diz se o plano tem alguma coisa a fazer
-function planoTemMudancas(plano) {
-	return TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length + plano[chave].atualizadas.length > 0; });	// Algum tipo com itens novos ou atualizados
+// Função que diz quais arquivos do backup precisam ter o conteúdo trazido: os que existirão depois da importação, mas cujo conteúdo não está neste aparelho
+// Devolve { trazer: [fichas que o .zip tem], semConteudo: quantos faltam e o arquivo escolhido não tem }
+async function calcularConteudos(plano, backup, zip) {
+	let guardados = new Set();													// Ids dos conteúdos que já estão neste aparelho
+	// O armazenamento de arquivos pode estar indisponível
+	try {
+		guardados = new Set(await listarIdsDosConteudos());						// Ids guardados (função do arquivos.js)
+	} catch (erro) {
+		guardados = new Set();													// Trata como vazio
+	}
+	const resultado = { trazer: [], semConteudo: 0 };							// Resultado
+	backup.arquivos.forEach(function (ficha) {									// Para cada arquivo do backup
+		if (!plano.idsDeArquivosQueFicam.has(ficha.id) || guardados.has(ficha.id)) return;	// Não vai existir aqui, ou o conteúdo já está aqui: nada a trazer
+		if (zip && zip.indice.has(caminhoNoZip(ficha))) resultado.trazer.push(ficha);	// O .zip tem o conteúdo: vai ser trazido
+		else resultado.semConteudo++;											// O arquivo escolhido não tem o conteúdo
+	});
+	return resultado;															// Pronto
+}
+
+// Função que diz se a importação tem alguma coisa a fazer (itens novos ou atualizados, ou conteúdo de arquivos a trazer)
+function planoTemMudancas(plano, conteudos) {
+	const itens = TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length + plano[chave].atualizadas.length > 0; });	// Algum tipo com itens novos ou atualizados
+	return itens || conteudos.trazer.length > 0;								// Ou algum conteúdo a trazer
 }
 
 // Função que aplica o plano aos dados do aparelho (altera o objeto recebido; quem chama salva)
@@ -273,29 +428,60 @@ function aplicarPlano(dados, plano) {
 	});
 }
 
+// Função que traz do .zip o conteúdo dos arquivos pedidos, um por vez, conferindo cada um; devolve { trazidos, falhas, semEspaco }
+async function trazerConteudos(zip, fichas) {
+	const resultado = { trazidos: 0, falhas: 0, semEspaco: false };			// Contagens
+	for (let i = 0; i < fichas.length; i++) {									// Para cada arquivo
+		const ficha = fichas[i];												// A ficha
+		escreverMensagem(mensagemImportar, "Trazendo os arquivos… " + (i + 1) + " de " + fichas.length, false);	// Progresso
+		// Cada arquivo pode falhar sozinho (danificado, formato trocado, sem espaço)
+		try {
+			const bytes = await lerDoZip(zip.arquivo, zip.indice.get(caminhoNoZip(ficha)), ARQ_TAMANHO_MAXIMO);	// Lê e confere o CRC (função do zip.js)
+			const blob = new Blob([bytes], { type: ficha.tipo });				// O conteúdo, com o formato da ficha
+			if (await descobrirTipo(blob) !== ficha.tipo) {						// O conteúdo não é do formato que a ficha diz (arquivo adulterado)
+				resultado.falhas++;												// Não entra
+				continue;														// Próximo
+			}
+			await guardarConteudo(ficha.id, blob);								// Guarda (função do arquivos.js)
+			ficha.tamanho = bytes.length;										// A ficha fica com o tamanho de verdade
+			resultado.trazidos++;												// Conta
+		} catch (erro) {
+			resultado.falhas++;													// Conta
+			if (erro && /espaço/.test(erro.message)) {							// Sem espaço: os próximos também não caberiam
+				resultado.semEspaco = true;										// Anota
+				resultado.falhas += fichas.length - i - 1;						// Os que faltavam também não entram
+				break;															// Para
+			}
+		}
+	}
+	return resultado;															// Contagens
+}
+
 /* ---------- Importar: tela ---------- */
 // Função que esconde e limpa a prévia
 function limparPrevia() {
 	backupPendente = null;														// Esquece o arquivo escolhido
+	zipPendente = null;															// Esquece o .zip escolhido
 	caixaPrevia.hidden = true;													// Esconde a caixa
 	previaContagens.replaceChildren();											// Limpa as contagens
 	previaAnotacoes.replaceChildren();											// Limpa a lista de anotações
 	previaIgnorados.hidden = true;												// Esconde o aviso de ignorados
+	previaConteudos.hidden = true;												// Esconde o aviso dos conteúdos
 }
 
-// Função que escreve uma linha de contagem na prévia (por exemplo, "Anotações: 3 novas, 1 atualizada")
-function escreverContagem(rotulo, parte) {
+// Função que escreve uma linha de contagem na prévia (por exemplo, "Anotações: 3 novas, 1 atualizada"); "masculino" true usa "novo/atualizado" (sistemas e arquivos)
+function escreverContagem(rotulo, parte, masculino) {
 	const li = document.createElement("li");									// Item da lista
 	const textos = [];															// Pedaços da frase
-	if (parte.novas.length > 0) textos.push(contar(parte.novas.length, "nova", "novas"));	// Quantas entram
-	if (parte.atualizadas.length > 0) textos.push(contar(parte.atualizadas.length, "atualizada", "atualizadas"));	// Quantas mudam
-	if (parte.iguais > 0) textos.push(contar(parte.iguais, "já igual", "já iguais"));	// Quantas já estão iguais
+	if (parte.novas.length > 0) textos.push(masculino ? contar(parte.novas.length, "novo", "novos") : contar(parte.novas.length, "nova", "novas"));	// Quantos entram
+	if (parte.atualizadas.length > 0) textos.push(masculino ? contar(parte.atualizadas.length, "atualizado", "atualizados") : contar(parte.atualizadas.length, "atualizada", "atualizadas"));	// Quantos mudam
+	if (parte.iguais > 0) textos.push(contar(parte.iguais, "já igual", "já iguais"));	// Quantos já estão iguais
 	li.textContent = rotulo + ": " + (textos.length > 0 ? textos.join(", ") : "nada");	// Frase da linha
 	previaContagens.appendChild(li);											// Coloca na lista
 }
 
 // Função que mostra a prévia do que a importação fará
-function mostrarPrevia(plano, backup) {
+function mostrarPrevia(plano, conteudos, backup) {
 	previaContagens.replaceChildren();											// Limpa as contagens antigas
 	previaAnotacoes.replaceChildren();											// Limpa a lista antiga
 	let quando = "";															// Frase com a data do backup
@@ -303,15 +489,26 @@ function mostrarPrevia(plano, backup) {
 	previaArquivo.textContent = "Arquivo: " + nomeDoArquivoPendente + quando;	// Nome do arquivo e, se houver, a data
 
 	escreverContagem("Galáxias", plano.galaxias);								// Linha das galáxias
-	escreverContagem("Sistemas", plano.sistemas);								// Linha dos sistemas
+	escreverContagem("Sistemas", plano.sistemas, true);							// Linha dos sistemas ("sistema" é masculino: "novo")
 	escreverContagem("Anotações", plano.planetas);								// Linha das anotações
 	escreverContagem("Pastas", plano.pastas);									// Linha das pastas
 	escreverContagem("Notas", plano.notas);										// Linha das notas
+	if (backup.arquivos.length > 0) escreverContagem("Arquivos", plano.arquivos, true);	// Linha dos arquivos (só se o backup tiver algum)
 
 	// Itens que não podem entrar porque falta o lugar deles (a galáxia, o sistema, a anotação ou a pasta)
-	const semOrigem = plano.sistemas.semOrigem + plano.planetas.semOrigem + plano.pastas.semOrigem + plano.notas.semOrigem;	// Total de itens sem origem
+	const semOrigem = plano.sistemas.semOrigem + plano.planetas.semOrigem + plano.pastas.semOrigem + plano.notas.semOrigem + plano.arquivos.semOrigem;	// Total de itens sem origem
 	previaIgnorados.hidden = semOrigem === 0;									// Só aparece se houver
 	if (semOrigem > 0) previaIgnorados.textContent = contar(semOrigem, "item será ignorado", "itens serão ignorados") + ", porque o lugar deles (galáxia, sistema, anotação ou pasta) não está no arquivo nem neste aparelho.";	// Texto do aviso
+
+	// O conteúdo dos arquivos: o que vem do .zip e o que fica faltando
+	const frases = [];															// Pedaços do aviso
+	if (conteudos.trazer.length > 0) frases.push("O conteúdo de " + contar(conteudos.trazer.length, "arquivo", "arquivos") + " vem do .zip (" + formatarTamanho(somarTamanhos(conteudos.trazer)) + ").");	// O que vem
+	const umSo = conteudos.semConteudo === 1;									// Um arquivo só (singular) ou vários (plural)
+	const indisponiveis = umSo ? " aparecer como indisponível" : " aparecer como indisponíveis";	// Fim da frase, concordando com a quantidade
+	if (conteudos.semConteudo > 0) frases.push(zipPendente ? contar(conteudos.semConteudo, "arquivo não tem", "arquivos não têm") + " o conteúdo neste .zip: " + (umSo ? "ele vai" : "eles vão") + indisponiveis + "." : "Este backup leve não traz o conteúdo dos arquivos: " + contar(conteudos.semConteudo, "arquivo vai", "arquivos vão") + indisponiveis + " até você importar um backup completo.");	// O que falta
+	previaConteudos.hidden = frases.length === 0;								// Só aparece se houver o que dizer
+	previaConteudos.textContent = frases.join(" ");								// Texto do aviso
+	previaConteudos.classList.toggle("aviso", conteudos.semConteudo > 0);		// Destaca quando algo fica faltando
 
 	// Lista de algumas anotações e notas que entram ou mudam
 	const lista = plano.planetas.novas.map(function (p) { return { nome: p.nome, etiqueta: "nova" }; }).concat(plano.planetas.atualizadas.map(function (p) { return { nome: p.nome, etiqueta: "atualizada" }; }), plano.notas.novas.map(function (n) { return { nome: n.nome, etiqueta: "nova" }; }), plano.notas.atualizadas.map(function (n) { return { nome: n.nome, etiqueta: "atualizada" }; }));	// Anotações e notas, novas e atualizadas
@@ -332,9 +529,24 @@ function mostrarPrevia(plano, backup) {
 		li.textContent = "e mais " + (lista.length - MAXIMO_ANOTACOES_NA_PREVIA) + "…";	// Quantas ficaram de fora
 		previaAnotacoes.appendChild(li);										// Coloca na lista
 	}
-	botaoAplicarImportacao.hidden = !planoTemMudancas(plano);					// Sem mudanças, não há o que aplicar
+	botaoAplicarImportacao.hidden = !planoTemMudancas(plano, conteudos);		// Sem mudanças, não há o que aplicar
 	botaoAplicarImportacao.disabled = false;									// Botão pronto para uso
 	caixaPrevia.hidden = false;													// Mostra a caixa
+}
+
+// Função que lê o arquivo escolhido (.json ou .zip) e devolve o texto do .json; para um .zip, guarda também o índice em zipPendente; lança erro com a frase do problema
+async function lerArquivoDeBackup(arquivo) {
+	if (await ehZip(arquivo)) {													// Backup completo (.zip)
+		if (arquivo.size > ZIP_LIMITE) recusar("O arquivo é grande demais (o máximo é 4 GB).");	// Grande demais
+		const indice = await lerIndiceDoZip(arquivo);							// Índice do .zip (função do zip.js)
+		const entrada = indice.get(NOME_DO_JSON_NO_ZIP);						// O .json dentro do .zip
+		if (!entrada) recusar("Este .zip não é um backup do Universo de Anotações (falta o " + NOME_DO_JSON_NO_ZIP + ").");	// Sem o .json
+		const bytes = await lerDoZip(arquivo, entrada, TAMANHO_MAXIMO_BACKUP);	// Lê o .json (função do zip.js)
+		zipPendente = { arquivo: arquivo, indice: indice };						// Guarda o .zip para trazer os arquivos depois
+		return new TextDecoder().decode(bytes);									// Texto do .json
+	}
+	if (arquivo.size > TAMANHO_MAXIMO_BACKUP) recusar("O arquivo é grande demais (o máximo é 20 MB).");	// .json grande demais
+	return await arquivo.text();												// Texto do .json
 }
 
 // Função chamada quando o usuário escolhe um arquivo: lê, valida e mostra a prévia
@@ -342,49 +554,46 @@ async function aoEscolherArquivo() {
 	const arquivo = campoArquivo.files[0];										// O arquivo escolhido (ou undefined)
 	if (!arquivo) return;														// Nada escolhido: nada a fazer
 	limparPrevia();																// Esquece qualquer escolha anterior
-	// Arquivos enormes não são lidos
-	if (arquivo.size > TAMANHO_MAXIMO_BACKUP) {
-		escreverMensagem(mensagemImportar, "O arquivo é grande demais (o máximo é 20 MB).", true);	// Avisa
-		campoArquivo.value = "";												// Permite escolher de novo
-		return;																	// Para aqui
-	}
-	let texto;																	// Conteúdo do arquivo
-	// A leitura pode falhar (arquivo removido, sem permissão...)
-	try {
-		texto = await arquivo.text();											// Lê o arquivo como texto
-	} catch (erro) {
-		escreverMensagem(mensagemImportar, "Não foi possível ler o arquivo.", true);	// Avisa
-		campoArquivo.value = "";												// Permite escolher de novo
-		return;																	// Para aqui
-	}
 	campoArquivo.value = "";													// Permite escolher o mesmo arquivo de novo depois
+	escreverMensagem(mensagemImportar, "Lendo o arquivo…", false);				// Progresso
 	let backup;																	// Conteúdo validado
-	// A validação lança erro com a mensagem do problema
+	// A leitura e a validação lançam erro com a mensagem do problema
 	try {
-		backup = validarBackup(texto);											// Confere o arquivo
+		const texto = await lerArquivoDeBackup(arquivo);						// Lê o .json (sozinho ou de dentro do .zip)
+		backup = validarBackup(texto);											// Confere o conteúdo
 	} catch (erro) {
-		escreverMensagem(mensagemImportar, erro.message, true);					// Mostra o problema
+		zipPendente = null;														// Esquece o .zip
+		escreverMensagem(mensagemImportar, erro.message || "Não foi possível ler o arquivo.", true);	// Mostra o problema
 		return;																	// Para aqui
 	}
 	backupPendente = backup;													// Guarda o conteúdo para quando o usuário confirmar
 	nomeDoArquivoPendente = arquivo.name;										// Guarda o nome do arquivo
 	const plano = calcularImportacao(carregar(), backup);						// Compara com o que há neste aparelho
-	mostrarPrevia(plano, backup);												// Mostra o resumo
+	const conteudos = await calcularConteudos(plano, backup, zipPendente);		// E o conteúdo dos arquivos
+	mostrarPrevia(plano, conteudos, backup);									// Mostra o resumo
 	// Mensagem conforme haja ou não o que importar
-	if (planoTemMudancas(plano)) escreverMensagem(mensagemImportar, "Arquivo lido. Confira o resumo e confirme para importar.", false);	// Há o que importar
+	if (planoTemMudancas(plano, conteudos)) escreverMensagem(mensagemImportar, "Arquivo lido. Confira o resumo e confirme para importar.", false);	// Há o que importar
 	else escreverMensagem(mensagemImportar, "Nada novo: este arquivo não tem nada que este aparelho já não tenha.", false);	// Nada a fazer
 }
 
-// Função chamada quando o usuário confirma: aplica a importação e salva
-function aplicarImportacao() {
+// Função chamada quando o usuário confirma: traz o conteúdo dos arquivos (se for um .zip), aplica a importação e salva
+async function aplicarImportacao() {
 	if (!backupPendente) return;												// Sem arquivo escolhido: nada a fazer
+	const backup = backupPendente;												// O conteúdo validado
+	const zip = zipPendente;													// O .zip (ou null)
 	botaoAplicarImportacao.disabled = true;										// Evita clique duplo
-	const dados = carregar();													// Dados atuais (podem ter mudado desde a prévia, por isso o plano é calculado de novo)
-	const plano = calcularImportacao(dados, backupPendente);					// Plano com os dados de agora
+	botaoCancelarImportacao.disabled = true;									// Não dá para cancelar no meio
+	// 1. Primeiro o conteúdo dos arquivos (assim nenhuma ficha nova fica sem conteúdo se tudo der certo)
+	const conteudos = await calcularConteudos(calcularImportacao(carregar(), backup), backup, zip);	// O que trazer, com os dados de agora
+	const trazidos = zip && conteudos.trazer.length > 0 ? await trazerConteudos(zip, conteudos.trazer) : { trazidos: 0, falhas: 0, semEspaco: false };	// Traz do .zip
+	// 2. Depois as fichas e o resto (os dados podem ter mudado enquanto os arquivos vinham, por isso o plano é calculado de novo)
+	const dados = carregar();													// Dados atuais
+	const plano = calcularImportacao(dados, backup);							// Plano com os dados de agora
 	aplicarPlano(dados, plano);													// Altera o objeto em memória
 	numerarVagas(dados);														// Dá vaga às anotações que vieram sem ela ou com vaga repetida (função do dados.js)
-	repararPastasENotas(dados);													// Acerta o lugar das pastas e das notas (juntar dois aparelhos pode formar um ciclo de pastas; função do dados.js)
-	// O localStorage pode recusar a gravação (por exemplo, se estiver cheio); como é uma gravação só, nada fica pela metade
+	repararPastasENotas(dados);													// Acerta o lugar das pastas, notas e arquivos (juntar dois aparelhos pode formar um ciclo de pastas; função do dados.js)
+	botaoCancelarImportacao.disabled = false;									// Libera o "Cancelar"
+	// O localStorage pode recusar a gravação (por exemplo, se estiver cheio); como é uma gravação só, nada fica pela metade (o conteúdo já trazido, sem ficha, é apagado pela faxina)
 	try {
 		salvar(dados);															// Grava tudo de uma vez (função do dados.js)
 	} catch (erro) {
@@ -393,12 +602,17 @@ function aplicarImportacao() {
 		return;																	// Para aqui
 	}
 	const resumo = [];															// Pedaços da mensagem final
-	if (TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length > 0; })) resumo.push(contar(plano.galaxias.novas.length, "galáxia nova", "galáxias novas") + ", " + contar(plano.sistemas.novas.length, "sistema novo", "sistemas novos") + ", " + contar(plano.planetas.novas.length, "anotação nova", "anotações novas") + ", " + contar(plano.pastas.novas.length, "pasta nova", "pastas novas") + " e " + contar(plano.notas.novas.length, "nota nova", "notas novas"));	// O que entrou
+	if (TIPOS_DO_BACKUP.some(function (chave) { return plano[chave].novas.length > 0; })) resumo.push(contar(plano.galaxias.novas.length, "galáxia nova", "galáxias novas") + ", " + contar(plano.sistemas.novas.length, "sistema novo", "sistemas novos") + ", " + contar(plano.planetas.novas.length, "anotação nova", "anotações novas") + ", " + contar(plano.pastas.novas.length, "pasta nova", "pastas novas") + ", " + contar(plano.notas.novas.length, "nota nova", "notas novas") + " e " + contar(plano.arquivos.novas.length, "arquivo novo", "arquivos novos"));	// O que entrou
 	const atualizadas = TIPOS_DO_BACKUP.reduce(function (soma, chave) { return soma + plano[chave].atualizadas.length; }, 0);	// Quantos itens foram atualizados
 	if (atualizadas > 0) resumo.push(contar(atualizadas, "item atualizado", "itens atualizados"));	// O que foi atualizado
+	if (trazidos.trazidos > 0) resumo.push("conteúdo de " + contar(trazidos.trazidos, "arquivo trazido", "arquivos trazidos"));	// Conteúdos trazidos
 	limparPrevia();																// Esconde a prévia
 	mostrarResumoLocal();														// Atualiza as contagens deste aparelho
-	escreverMensagem(mensagemImportar, "Importação concluída: " + (resumo.length > 0 ? resumo.join("; ") : "nada mudou") + ".", false);	// Mensagem final
+	mostrarEspaco();															// E o espaço usado
+	const um = trazidos.falhas === 1;											// Um arquivo só (singular) ou vários (plural)
+	const problema = trazidos.falhas > 0 ? " " + contar(trazidos.falhas, "arquivo não pôde ser trazido", "arquivos não puderam ser trazidos") + (trazidos.semEspaco ? " por falta de espaço neste aparelho." : (um ? " (danificado ou em outro formato)." : " (danificados ou em outro formato).")) : "";	// O que deu errado com os arquivos
+	escreverMensagem(mensagemImportar, "Importação concluída: " + (resumo.length > 0 ? resumo.join("; ") : "nada mudou") + "." + problema, trazidos.falhas > 0);	// Mensagem final
+	pedirProtecaoDosDados();													// Agora há mais coisa guardada: pede ao navegador para não apagar (função do arquivos.js; não espera)
 }
 
 campoArquivo.addEventListener("change", aoEscolherArquivo);						// Escolha de arquivo
@@ -408,5 +622,39 @@ botaoCancelarImportacao.addEventListener("click", function () {					// Clique em
 	escreverMensagem(mensagemImportar, "Importação cancelada. Nada foi alterado.", false);	// Avisa
 });
 
+/* ---------- Espaço e proteção ---------- */
+// Função que mostra quantos arquivos estão anexados, quanto o navegador usa e se os dados estão protegidos contra a limpeza automática
+async function mostrarEspaco() {
+	const dados = carregar();													// Tudo o que está salvo
+	espacoArquivos.textContent = dados.arquivos.length === 0 ? "Nenhum arquivo anexado neste aparelho." : contar(dados.arquivos.length, "arquivo anexado", "arquivos anexados") + ", somando " + formatarTamanho(somarTamanhos(dados.arquivos)) + ".";	// Arquivos e tamanho
+	const estimativa = await estimarEspaco();									// Quanto o navegador usa e pode usar (função do arquivos.js)
+	espacoNavegador.hidden = !(estimativa && estimativa.cota > 0);				// Só aparece se o navegador informa
+	if (estimativa && estimativa.cota > 0) espacoNavegador.textContent = "O navegador está usando " + formatarTamanho(estimativa.usado) + " para este site, de cerca de " + formatarTamanho(estimativa.cota) + " disponíveis.";	// Uso e cota
+	const protegido = await protecaoDosDados();									// Protegidos? (função do arquivos.js)
+	botaoProtecao.hidden = protegido !== false;									// O botão só aparece com a proteção desligada
+	if (protegido === null) espacoProtecao.textContent = "Este navegador não informa se protege os dados contra a limpeza automática.";	// Não informa
+	else if (protegido) espacoProtecao.textContent = "Proteção contra limpeza automática: ligada. O navegador não apaga estes dados sozinho quando faltar espaço.";	// Ligada
+	else espacoProtecao.textContent = "Proteção contra limpeza automática: desligada. Se o aparelho ficar sem espaço, o navegador pode apagar estes dados.";	// Desligada
+}
+
+// Botão "Pedir proteção ao navegador"
+botaoProtecao.addEventListener("click", async function () {						// Evento de clique
+	const resposta = await pedirProtecaoDosDados();								// Pede (função do arquivos.js; alguns navegadores perguntam ao usuário)
+	if (resposta === false) escreverMensagem(mensagemProtecao, "O navegador recusou por enquanto. Ele costuma aceitar quando o site é usado com frequência, está nos favoritos ou foi instalado na tela inicial.", true);	// Recusou
+	else escreverMensagem(mensagemProtecao, "", false);							// Aceitou (ou não informa): sem mensagem
+	mostrarEspaco();															// Atualiza a frase
+});
+
+// Caixinha "Reduzir as fotos ao anexar": guarda a escolha
+caixaReduzirFotos.addEventListener("change", function () {						// Evento de marcar ou desmarcar
+	definirReduzirFotos(caixaReduzirFotos.checked);								// Guarda (função do arquivos.js)
+});
+
 /* ---------- Início ---------- */
 mostrarResumoLocal();															// Mostra as contagens assim que a página abre
+caixaReduzirFotos.checked = reduzirFotosLigado();								// A caixinha mostra a escolha guardada (função do arquivos.js)
+avisoIphone.hidden = !(EH_IPHONE && !ABERTO_COMO_APP);							// O aviso dos 7 dias só aparece no Safari do iPhone e do iPad
+notaAppInstalado.hidden = !EH_IPHONE;											// A nota do app instalado aparece no iPhone e no iPad (no Safari e no app)
+if (ABERTO_COMO_APP) notaAppInstalado.textContent = "Este app instalado guarda os dados separados dos do Safari. Para trazer as anotações que ficaram no Safari, faça lá um backup completo (.zip) e importe o arquivo aqui.";	// Dentro do app, a nota explica o caminho inverso: do Safari para cá
+mostrarEspaco();																// Espaço e proteção
+fazerFaxinaDosArquivos();														// Apaga o conteúdo que ficou sem ficha (função do arquivos.js; não espera)

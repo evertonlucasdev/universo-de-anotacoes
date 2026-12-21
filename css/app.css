@@ -70,8 +70,8 @@ body {
 /* Título no canto superior esquerdo */
 .titulo {
 	position: absolute;					/* Posicionado dentro da camada de textos */
-	top: 24px;							/* Distância do topo */
-	left: 32px;							/* Distância da borda esquerda */
+	top: calc(24px + env(safe-area-inset-top));		/* Distância do topo (no iPhone, conta a partir da área segura: abaixo da barra de status e do recorte da câmera; fora dele, o env() vale 0) */
+	left: calc(32px + env(safe-area-inset-left));	/* Distância da borda esquerda (no iPhone deitado, a partir do recorte da câmera) */
 	margin: 0;							/* Tira a margem padrão do título */
 	max-width: calc(100% - 600px);		/* Deixa espaço para os botões do canto direito (até quatro): nomes longos não passam por cima deles */
 	overflow: hidden;					/* O que passa do espaço é escondido... */
@@ -83,8 +83,8 @@ body {
 /* Aviso (sem galáxias, sem posição...): caixinha de vidro no canto inferior esquerdo */
 .aviso {
 	position: absolute;					/* Posicionado dentro da camada de textos */
-	left: 32px;							/* Distância da borda esquerda */
-	bottom: 24px;						/* Distância da borda de baixo */
+	left: calc(32px + env(safe-area-inset-left));	/* Distância da borda esquerda (fora do recorte da câmera) */
+	bottom: calc(24px + env(safe-area-inset-bottom));	/* Distância da borda de baixo (no iPhone, acima da barrinha de baixo) */
 	margin: 0;							/* Tira a margem padrão do parágrafo */
 	padding: 8px 12px;					/* Espaço interno do aviso */
 	max-width: 320px;					/* Largura máxima, para o texto quebrar em linhas */
@@ -95,14 +95,14 @@ body {
 /* Grupo de botões: fica fixo no canto, em linha, acima de tudo (a poeira do zoom passa por baixo deles) */
 #acoes {
 	position: fixed;					/* Fixo na janela */
-	top: 24px;							/* Distância do topo */
-	right: 24px;						/* Distância da borda direita */
+	top: calc(24px + env(safe-area-inset-top));		/* Distância do topo (no iPhone, abaixo da barra de status e do recorte da câmera) */
+	right: calc(24px + env(safe-area-inset-right));	/* Distância da borda direita (fora do recorte da câmera) */
 	z-index: 3;							/* Acima de tudo, inclusive da poeira do zoom */
 	display: flex;						/* Botões lado a lado */
 	align-items: center;				/* Alinha os botões na vertical */
 	flex-wrap: wrap;					/* Se não couberem numa linha, os botões descem para a próxima (em vez de sair da janela) */
 	justify-content: flex-end;			/* Encosta os botões na direita */
-	max-width: calc(100% - 48px);		/* Nunca passa da largura da janela (24px de folga de cada lado) */
+	max-width: calc(100% - 48px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Nunca passa da largura da janela (24px de folga de cada lado, além da área do recorte da câmera) */
 	gap: 10px;							/* Espaço entre os botões */
 }
 
@@ -134,9 +134,9 @@ body {
 /* Abaixo de 1100px não sobra espaço para título e botões lado a lado: os botões ficam em cima (ocupando a largura toda) e o título desce para baixo deles */
 @media (max-width: 1099px) {
 	#acoes {
-		top: 16px;						/* Mais perto do topo */
-		right: 16px;					/* Menos folga na direita */
-		left: 16px;						/* E também na esquerda: o grupo usa a largura toda */
+		top: calc(16px + env(safe-area-inset-top));		/* Mais perto do topo (no iPhone, abaixo da barra de status e do recorte da câmera) */
+		right: calc(16px + env(safe-area-inset-right));	/* Menos folga na direita (fora do recorte da câmera) */
+		left: calc(16px + env(safe-area-inset-left));	/* E também na esquerda: o grupo usa a largura toda */
 		max-width: none;				/* Sem limite (já está preso nos dois lados) */
 		gap: 8px;						/* Menos espaço entre os botões */
 	}
@@ -146,14 +146,14 @@ body {
 	}
 	.titulo {
 		top: calc(var(--acoes-fundo, 112px) + 12px);	/* Logo abaixo dos botões (a altura deles é medida pelo navegacao.js) */
-		left: 20px;						/* Menos folga na esquerda */
-		max-width: calc(100% - 40px);	/* Usa a largura toda, menos a folga dos dois lados */
+		left: calc(20px + env(safe-area-inset-left));	/* Menos folga na esquerda (fora do recorte da câmera) */
+		max-width: calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Usa a largura toda, menos a folga dos dois lados e a área do recorte da câmera */
 		font-size: 28px;				/* Título um pouco menor */
 	}
 	.aviso {
-		left: 20px;						/* Menos folga na esquerda */
-		bottom: 16px;					/* Mais perto da borda de baixo */
-		max-width: calc(100% - 40px);	/* Nunca passa da largura da janela */
+		left: calc(20px + env(safe-area-inset-left));	/* Menos folga na esquerda (fora do recorte da câmera) */
+		bottom: calc(16px + env(safe-area-inset-bottom));	/* Mais perto da borda de baixo (no iPhone, acima da barrinha de baixo) */
+		max-width: calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Nunca passa da largura da janela (nem entra no recorte da câmera) */
 	}
 }
 

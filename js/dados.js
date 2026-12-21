@@ -3,7 +3,7 @@ const PROFUNDIDADE_MAXIMA_DE_PASTAS = 6;	// quantas pastas, uma dentro da outra,
 
 // Função para criar o objeto inicial, caso não exista nada salvo ainda
 function dadosVazios() {
-	return { galaxias: [], sistemas: [], planetas: [], pastas: [], notas: [] };
+	return { galaxias: [], sistemas: [], planetas: [], pastas: [], notas: [], arquivos: [] };
 }
 
 // Função para ler o objeto do localStorage, se não existir, retorna o objeto vazio (e confere as vagas dos planetas, ver numerarVagas, e o lugar das pastas e das notas, ver repararPastasENotas)
@@ -272,12 +272,14 @@ function deletarPlaneta(planetaId) {
 // Cada planeta é uma anotação (o nome e o texto dele são a anotação principal) e pode ter também pastas e notas, como numa árvore de arquivos
 // Pasta: { id, planetaId, paiId, nome, criadoEm, atualizadoEm }, em que paiId é a pasta onde ela está (null: direto no planeta)
 // Nota: { id, planetaId, pastaId, nome, texto, criadoEm, atualizadoEm }, em que pastaId é a pasta onde ela está (null: direto no planeta)
+// Arquivo: { id, planetaId, pastaId, nome, tipo, tamanho, largura, altura, criadoEm, atualizadoEm }, em que tipo é o formato ("image/jpeg", "application/pdf"...), tamanho é em bytes e largura e altura só existem nas imagens; aqui fica só a ficha do arquivo: o conteúdo (os bytes) fica no IndexedDB, guardado pelo arquivos.js com o mesmo id
 // Os dados antigos não têm essas listas: elas nascem vazias e as anotações de antes continuam exatamente como estavam
 
-// Função que garante que as listas de pastas e de notas existem (dados de antes delas existirem não as têm); altera só o objeto recebido, na memória
+// Função que garante que as listas de pastas, de notas e de arquivos existem (dados de antes delas existirem não as têm); altera só o objeto recebido, na memória
 function garantirListas(dados) {
 	if (!Array.isArray(dados.pastas)) dados.pastas = [];				// Sem lista de pastas: cria uma vazia
 	if (!Array.isArray(dados.notas)) dados.notas = [];					// Sem lista de notas: cria uma vazia
+	if (!Array.isArray(dados.arquivos)) dados.arquivos = [];			// Sem lista de arquivos: cria uma vazia
 }
 
 // Função que devolve o nome sem espaços nas pontas (um nome só de espaços vira texto vazio)
@@ -328,6 +330,15 @@ function repararPastasENotas(dados) {
 		const pasta = pastasPorId.get(nota.pastaId);					// A pasta onde ela diz estar
 		if (!pasta || pasta.planetaId !== nota.planetaId) {				// Pasta que não existe ou é de outro planeta
 			nota.pastaId = null;										// Volta para dentro do planeta
+			mudou = true;												// Anota o conserto
+		}
+	}
+	for (const arquivo of dados.arquivos) {								// Para cada arquivo (a mesma conferência das notas)
+		if (arquivo.pastaId === undefined) arquivo.pastaId = null;		// Sem o campo: está direto no planeta (não conta como conserto)
+		if (arquivo.pastaId === null) continue;							// Direto no planeta: está certo
+		const pasta = pastasPorId.get(arquivo.pastaId);					// A pasta onde ele diz estar
+		if (!pasta || pasta.planetaId !== arquivo.planetaId) {			// Pasta que não existe ou é de outro planeta
+			arquivo.pastaId = null;										// Volta para dentro do planeta
 			mudou = true;												// Anota o conserto
 		}
 	}
@@ -384,11 +395,13 @@ function idsDaPastaEDescendentes(dados, pastaId) {
 	return ids;															// Conjunto pronto
 }
 
-// Função que apaga as pastas e as notas dos planetas recebidos (altera o objeto recebido; quem chama salva)
+// Função que apaga as pastas, as notas e as fichas dos arquivos dos planetas recebidos (altera o objeto recebido; quem chama salva)
+// O conteúdo dos arquivos, no IndexedDB, é apagado depois pela faxina do arquivos.js (ela apaga o conteúdo que ficou sem ficha)
 function removerPastasENotasDosPlanetas(dados, idsDosPlanetas) {
 	const apagar = new Set(idsDosPlanetas);								// Ids dos planetas que estão indo embora
 	dados.pastas = dados.pastas.filter(p => !apagar.has(p.planetaId));	// Fica só quem é de outro planeta
 	dados.notas = dados.notas.filter(n => !apagar.has(n.planetaId));	// Fica só quem é de outro planeta
+	dados.arquivos = dados.arquivos.filter(a => !apagar.has(a.planetaId));	// Fica só quem é de outro planeta
 }
 
 // Função para listar todas as pastas de um planeta, retornando um array (em qualquer nível)
@@ -401,17 +414,17 @@ function listarNotas(planetaId) {
 	return carregar().notas.filter(n => n.planetaId === planetaId);		// Notas deste planeta
 }
 
-// Função que conta o que há dentro de uma pasta (sem contar a própria pasta): devolve { pastas, notas }
+// Função que conta o que há dentro de uma pasta (sem contar a própria pasta): devolve { pastas, notas, arquivos }
 function contarConteudoDaPasta(pastaId) {
 	const dados = carregar();											// Tudo o que está salvo
 	const ids = idsDaPastaEDescendentes(dados, pastaId);				// A pasta e as pastas de dentro dela
-	return { pastas: ids.size - 1, notas: dados.notas.filter(n => ids.has(n.pastaId)).length };	// Subpastas (menos a própria pasta) e notas de dentro
+	return { pastas: ids.size - 1, notas: dados.notas.filter(n => ids.has(n.pastaId)).length, arquivos: dados.arquivos.filter(a => ids.has(a.pastaId)).length };	// Subpastas (menos a própria pasta), notas e arquivos de dentro
 }
 
-// Função que conta as pastas e as notas de um planeta: devolve { pastas, notas }
+// Função que conta as pastas, as notas e os arquivos de um planeta: devolve { pastas, notas, arquivos }
 function contarConteudoDoPlaneta(planetaId) {
 	const dados = carregar();											// Tudo o que está salvo
-	return { pastas: dados.pastas.filter(p => p.planetaId === planetaId).length, notas: dados.notas.filter(n => n.planetaId === planetaId).length };	// Pastas e notas deste planeta
+	return { pastas: dados.pastas.filter(p => p.planetaId === planetaId).length, notas: dados.notas.filter(n => n.planetaId === planetaId).length, arquivos: dados.arquivos.filter(a => a.planetaId === planetaId).length };	// Pastas, notas e arquivos deste planeta
 }
 
 // Função para criar uma pasta dentro de um planeta (paiId é a pasta onde ela fica; null: direto no planeta); devolve null se o planeta ou a pasta não existirem, se o nome for vazio ou se passar do limite de níveis
@@ -503,11 +516,12 @@ function moverNota(notaId, novaPastaId) {
 	return nota;														// Devolve a nota
 }
 
-// Função para deletar uma pasta, com tudo o que há dentro dela (subpastas e notas), salvando no localStorage
+// Função para deletar uma pasta, com tudo o que há dentro dela (subpastas, notas e fichas de arquivos), salvando no localStorage
 function deletarPasta(pastaId) {
 	const dados = carregar();											// Tudo o que está salvo
 	const ids = idsDaPastaEDescendentes(dados, pastaId);				// A pasta e as pastas de dentro dela
 	dados.notas = dados.notas.filter(n => !ids.has(n.pastaId));			// Apaga as notas que estavam em alguma dessas pastas
+	dados.arquivos = dados.arquivos.filter(a => !ids.has(a.pastaId));	// Apaga as fichas dos arquivos dessas pastas (o conteúdo vai embora na faxina do arquivos.js)
 	dados.pastas = dados.pastas.filter(p => !ids.has(p.id));			// Apaga as pastas
 	salvar(dados);														// Grava
 
@@ -518,6 +532,69 @@ function deletarPasta(pastaId) {
 function deletarNota(notaId) {
 	const dados = carregar();											// Tudo o que está salvo
 	dados.notas = dados.notas.filter(n => n.id !== notaId);				// Apaga a nota
+	salvar(dados);														// Grava
+
+	return true;														// Deu certo
+}
+
+
+/* ---------- Fichas dos arquivos (imagens e PDFs) ---------- */
+// Aqui ficam só as fichas (nome, formato, tamanho, lugar); o conteúdo de cada arquivo é guardado no IndexedDB pelo arquivos.js, com o mesmo id
+
+// Função para listar as fichas dos arquivos de um planeta, retornando um array (em qualquer pasta)
+function listarArquivos(planetaId) {
+	return carregar().arquivos.filter(a => a.planetaId === planetaId);	// Arquivos deste planeta
+}
+
+// Função para criar a ficha de um arquivo cujo conteúdo já foi guardado com o id recebido (pastaId: null é direto no planeta); "info" traz { nome, tipo, tamanho, largura, altura }
+// Devolve null se o planeta ou a pasta não existirem ou se o nome for vazio
+function criarArquivo(id, planetaId, pastaId, info) {
+	const dados = carregar();											// Tudo o que está salvo
+	if (!dados.planetas.some(p => p.id === planetaId)) return null;		// O planeta não existe: não cria nada
+	const nomeLimpo = limparNome(info.nome);							// Nome sem espaços nas pontas
+	if (nomeLimpo === "") return null;									// Arquivo sem nome não existe
+	if (pastaId && !dados.pastas.some(p => p.id === pastaId && p.planetaId === planetaId)) return null;	// A pasta não existe (ou é de outro planeta): não cria nada
+	const agora = new Date().toISOString();								// Data e hora atuais em formato ISO 8601
+	const arquivo = { id, planetaId, pastaId: pastaId || null, nome: nomeLimpo, tipo: info.tipo, tamanho: info.tamanho, criadoEm: agora, atualizadoEm: agora };	// A ficha do arquivo
+	if (info.largura && info.altura) {									// Imagens: guarda o tamanho em pixels (a página reserva o espaço da imagem antes de ela carregar)
+		arquivo.largura = info.largura;									// Largura em pixels
+		arquivo.altura = info.altura;									// Altura em pixels
+	}
+	dados.arquivos.push(arquivo);										// Entra na lista de arquivos
+	salvar(dados);														// Grava
+	return arquivo;														// Devolve a ficha criada
+}
+
+// Função para trocar o nome de um arquivo; devolve null se ele não existir ou se o nome for vazio
+function atualizarArquivo(arquivoId, nome) {
+	const dados = carregar();											// Tudo o que está salvo
+	const arquivo = dados.arquivos.find(a => a.id === arquivoId);		// Procura o arquivo pelo id
+	const nomeLimpo = limparNome(nome);									// Nome sem espaços nas pontas
+	if (!arquivo || nomeLimpo === "") return null;						// Não existe ou o nome é vazio: não atualiza nada
+	arquivo.nome = nomeLimpo;											// Troca o nome
+	arquivo.atualizadoEm = new Date().toISOString();					// Atualiza a data e hora de atualização
+	salvar(dados);														// Grava
+	return arquivo;														// Devolve a ficha
+}
+
+// Função que muda um arquivo de pasta (novaPastaId null: direto no planeta); devolve null se o arquivo não existir ou se o destino não existir ou for de outro planeta
+function moverArquivo(arquivoId, novaPastaId) {
+	const dados = carregar();											// Tudo o que está salvo
+	const arquivo = dados.arquivos.find(a => a.id === arquivoId);		// O arquivo que vai mudar de lugar
+	if (!arquivo) return null;											// Não existe: não move nada
+	if (novaPastaId && !dados.pastas.some(p => p.id === novaPastaId && p.planetaId === arquivo.planetaId)) return null;	// Destino que não existe ou é de outro planeta
+	const destino = novaPastaId || null;								// Id da pasta de destino (ou null)
+	if ((arquivo.pastaId || null) === destino) return arquivo;			// Já está lá: nada a fazer
+	arquivo.pastaId = destino;											// Muda de lugar
+	arquivo.atualizadoEm = new Date().toISOString();					// Atualiza a data e hora de atualização (é ela que leva a mudança para outros aparelhos no backup)
+	salvar(dados);														// Grava
+	return arquivo;														// Devolve a ficha
+}
+
+// Função para deletar a ficha de um arquivo, salvando no localStorage (quem chama apaga também o conteúdo, com apagarConteudo do arquivos.js)
+function deletarArquivo(arquivoId) {
+	const dados = carregar();											// Tudo o que está salvo
+	dados.arquivos = dados.arquivos.filter(a => a.id !== arquivoId);	// Apaga a ficha
 	salvar(dados);														// Grava
 
 	return true;														// Deu certo

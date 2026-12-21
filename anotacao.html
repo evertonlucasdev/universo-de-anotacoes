@@ -3,14 +3,28 @@
 
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<!-- viewport-fit=cover: o céu vai até as bordas da tela; o conteúdo se afasta do recorte da câmera e da barrinha de baixo pelo CSS (env(safe-area-inset-*)) -->
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<!-- O título da aba é trocado pelo JS para o nome da anotação (ou da nota aberta) -->
 	<title>Anotação — Universo de Anotações</title>
 	<!-- Ícone da aba do navegador -->
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
+	<!-- Instalação na Tela de Início: nome, ícones e cores do app instalado -->
+	<link rel="manifest" href="manifest.webmanifest">
+	<!-- Cor das barras do sistema e do navegador (a mesma do espaço) -->
+	<meta name="theme-color" content="#05060f">
+	<!-- iPhone e iPad: ícone (sem transparência) e nome curto na Tela de Início -->
+	<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+	<meta name="apple-mobile-web-app-title" content="Anotações">
+	<!-- Aberto pelo ícone, ocupa a tela como um app, com a barra de status preta (o mobile-web-app-capable é o nome novo da mesma marca e evita um aviso do Chrome) -->
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black">
 	<link rel="stylesheet" href="css/anotacao.css">
 	<!-- Barra lateral com as pastas e notas do planeta (e o espaço que ela ocupa na página) -->
 	<link rel="stylesheet" href="css/arvore.css">
+	<!-- Arquivos anexados (imagens e PDFs): botão de anexar, imagens e cartões dentro da anotação e o visualizador -->
+	<link rel="stylesheet" href="css/anexos.css">
 </head>
 
 <body>
@@ -34,10 +48,11 @@
 				</div>
 				<!-- Parte que some e aparece: botões de criar, frase do destino e a árvore -->
 				<div id="barra-corpo" class="barra-corpo">
-					<!-- Botões de criar uma nota e uma pasta (entram na pasta marcada na árvore) -->
+					<!-- Botões de criar uma nota e uma pasta e de anexar arquivos (entram na pasta marcada na árvore) -->
 					<div class="barra-botoes">
 						<button id="nova-nota" class="botao-barra vidro" type="button">+ Nota</button>
 						<button id="nova-pasta" class="botao-barra vidro" type="button">+ Pasta</button>
+						<button id="novo-arquivo" class="botao-barra vidro" type="button" title="Anexa imagens ou PDFs nesta pasta">+ Arquivo</button>
 					</div>
 					<!-- Diz em que pasta entram as novas notas e pastas (preenchido pelo JS) -->
 					<p id="barra-destino" class="barra-destino"></p>
@@ -59,13 +74,23 @@
 					<!-- Aviso de salvamento ("Salvando…", "Salvo"...); os leitores de tela leem quando muda -->
 					<p id="estado" class="estado" role="status" aria-live="polite"></p>
 				</div>
-				<!-- Alternador Ler / Editar: "Ler" mostra a anotação formatada (Markdown); "Editar" mostra o campo para escrever -->
-				<div class="modos" role="group" aria-label="Modo da anotação">
-					<!-- Mostra a anotação formatada -->
-					<button id="modo-ler" class="modo" type="button" aria-pressed="false">Ler</button>
-					<!-- Mostra o campo de texto para escrever -->
-					<button id="modo-editar" class="modo" type="button" aria-pressed="true">Editar</button>
+				<!-- Ferramentas: o alternador Ler / Editar à esquerda e o botão de anexar à direita -->
+				<div class="ferramentas">
+					<!-- Alternador Ler / Editar: "Ler" mostra a anotação formatada (Markdown); "Editar" mostra o campo para escrever -->
+					<div class="modos" role="group" aria-label="Modo da anotação">
+						<!-- Mostra a anotação formatada -->
+						<button id="modo-ler" class="modo" type="button" aria-pressed="false">Ler</button>
+						<!-- Mostra o campo de texto para escrever -->
+						<button id="modo-editar" class="modo" type="button" aria-pressed="true">Editar</button>
+					</div>
+					<!-- Anexa imagens ou PDFs e põe a referência no texto, onde está o cursor (no celular, abre o menu com câmera, galeria e arquivos); também dá para colar ou arrastar -->
+					<button id="anexar" class="botao-anexar" type="button" title="Anexa imagens ou PDFs a esta anotação (também dá para colar uma imagem no texto ou arrastar arquivos para cá)">
+						<svg class="icone-anexar" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M14.5 9.5l-5.3 5.3a3 3 0 0 1-4.3-4.3l6-6a2 2 0 0 1 2.9 2.9l-5.9 5.9a1 1 0 0 1-1.5-1.5l5.3-5.3"></path></svg>
+						Anexar
+					</button>
 				</div>
+				<!-- Seletor de arquivos do sistema (invisível: os botões "Anexar" e "+ Arquivo" o acionam) -->
+				<input id="escolher-arquivos" class="seletor-oculto" type="file" multiple tabindex="-1" aria-hidden="true">
 				<!-- Anotação formatada (Markdown), montada pelo JS; um clique no texto abre a edição -->
 				<div id="leitura" class="leitura" hidden></div>
 				<!-- Texto da anotação em Markdown (editável; cresce em altura conforme o texto e mantém as quebras de linha) -->
@@ -113,6 +138,27 @@
 			</form>
 		</dialog>
 
+		<!-- Visualizador de tela cheia de um arquivo anexado: a imagem, o PDF (no computador) ou um aviso com os botões (no celular); o JS preenche -->
+		<dialog id="visualizador" class="visualizador" aria-labelledby="visualizador-nome">
+			<!-- Topo: nome, detalhes e botões -->
+			<div class="visualizador-topo">
+				<!-- Nome e detalhes (formato, tamanho, medidas) -->
+				<div class="visualizador-titulos">
+					<h2 id="visualizador-nome" class="visualizador-nome"></h2>
+					<p id="visualizador-info" class="visualizador-info"></p>
+				</div>
+				<!-- Botões: Abrir (aba nova), Compartilhar (só onde o aparelho permite), Baixar e Fechar -->
+				<div class="visualizador-botoes">
+					<a id="visualizador-abrir" class="botao vidro" target="_blank" rel="noopener" hidden>Abrir</a>
+					<button id="visualizador-compartilhar" class="botao vidro" type="button" hidden>Compartilhar</button>
+					<a id="visualizador-baixar" class="botao vidro" hidden>Baixar</a>
+					<button id="visualizador-fechar" class="botao vidro" type="button" autofocus>Fechar</button>
+				</div>
+			</div>
+			<!-- Meio: o arquivo -->
+			<div id="visualizador-corpo" class="visualizador-corpo"></div>
+		</dialog>
+
 		<!-- Aviso que aparece quando a anotação não existe (link quebrado ou anotação já apagada) -->
 		<section id="nao-encontrada" class="anotacao vidro" hidden>
 			<!-- Título do aviso -->
@@ -136,6 +182,10 @@
 	<script src="js/fundo-cadastro.js"></script>
 	<!-- Interpretador de Markdown: transforma o texto da anotação em títulos, listas, negrito etc. -->
 	<script src="js/markdown.js"></script>
+	<!-- Arquivos anexados: guarda o conteúdo no IndexedDB, confere o formato e reduz as fotos -->
+	<script src="js/arquivos.js"></script>
+	<!-- Anexos da página: anexar, colar, arrastar, mostrar dentro da anotação e o visualizador -->
+	<script src="js/anexos.js"></script>
 	<!-- Barra lateral: a árvore de pastas e notas do planeta, com as janelinhas de criar, renomear, mover e as ações -->
 	<script src="js/arvore.js"></script>
 	<!-- Monta a página da anotação a partir do ?planeta= (e do ?nota=) da URL -->
