@@ -1,8 +1,8 @@
 /* Zoom entre duas telas vizinhas (Universo e Galáxia, ou Galáxia e Sistema): calcula os quadros-chave da animação e toca (usa a Web Animations API, o element.animate) */
 
 /* ---------- Constantes ---------- */
-const DURACAO_ZOOM = 1500;								// Duração do zoom, em milissegundos
-const CURVA_ZOOM = "cubic-bezier(0.55, 0, 0.25, 1)";	// Ritmo: começa devagar, acelera no meio e desacelera no fim
+const DURACAO_ZOOM = 450;								// Duração do zoom, em milissegundos (curto: ele mostra de onde a tela saiu, sem fazer a pessoa esperar)
+const CURVA_ZOOM = "cubic-bezier(0.4, 0, 0.2, 1)";		// Ritmo: sai rápido e desacelera no fim
 const QUADROS_ZOOM = 18;								// Quantos quadros-chave a animação tem (mais quadros deixam o zoom mais fiel à curva exata)
 const ZOOM_DO_FUNDO = 1.6;								// Quanto o fundo da tela de fora cresce durante o zoom (1,6 vez)
 const ZOOM_DA_NEVOA = 2.4;								// Quanto os raios de poeira crescem durante o zoom (2,4 vezes)
@@ -17,8 +17,8 @@ function passoSuave(inicio, fim, x) {
 
 // Função que monta o texto do transform de uma tela: leva a origem da tela para (tx, ty), em unidades do mapa, e aumenta pela escala
 function transformacaoDaTela(tx, ty, escala) {
-	const x = (tx / LARGURA_MAPA * 100).toFixed(4);						// Deslocamento horizontal em % da largura da tela
-	const y = (ty / ALTURA_MAPA * 100).toFixed(4);						// Deslocamento vertical em % da altura da tela
+	const x = (tx / formatoDoMapa.largura * 100).toFixed(4);						// Deslocamento horizontal em % da largura da tela
+	const y = (ty / formatoDoMapa.altura * 100).toFixed(4);						// Deslocamento vertical em % da altura da tela
 	return `translate(${x}%, ${y}%) scale(${escala.toFixed(5)})`;		// Texto do transform (a origem da tela é o canto superior esquerdo)
 }
 

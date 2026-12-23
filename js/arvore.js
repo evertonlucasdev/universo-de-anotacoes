@@ -1,13 +1,17 @@
-/* Barra lateral da página da anotação: a árvore de pastas, notas e arquivos do planeta (usa dados.js); quem abre, salva e apaga as notas é o anotacao.js, que recebe os pedidos desta barra, e quem anexa e mostra os arquivos é o anexos.js */
+/* Pastas e notas da página da anotação: a árvore de pastas, notas e arquivos do planeta (usa dados.js), num painel que sobe de baixo (telas estreitas) ou numa barra lateral fixa (telas largas); quem abre, salva e apaga as notas é o anotacao.js, que recebe os pedidos daqui, e quem anexa e mostra os arquivos é o anexos.js */
 
 /* ---------- Elementos e constantes ---------- */
-const barraLateral = document.querySelector("#barra-lateral");			// <aside> da barra lateral (fica escondido até a árvore ser iniciada)
-const botaoAlternarBarra = document.querySelector("#alternar-barra");	// Botão que mostra ou esconde a árvore (só aparece em telas estreitas)
-const corpoDaBarra = document.querySelector("#barra-corpo");			// Parte da barra que some e aparece (botões, frase do destino e árvore)
-const botaoNovaNota = document.querySelector("#nova-nota");				// Botão "+ Nota"
-const botaoNovaPasta = document.querySelector("#nova-pasta");			// Botão "+ Pasta"
-const botaoNovoArquivo = document.querySelector("#novo-arquivo");		// Botão "+ Arquivo"
-const textoDoDestino = document.querySelector("#barra-destino");		// Frase que diz onde entram as novas notas e pastas
+const barraLateral = document.querySelector("#barra-lateral");			// <aside> da barra lateral (telas largas; fica escondido nas estreitas)
+const painelDasPastas = document.querySelector("#painel-pastas");		// Painel (<dialog>) que sobe de baixo com as pastas e notas (telas estreitas)
+const conteudoDasPastas = document.querySelector("#conteudo-pastas");	// Título, botões de criar e árvore: muda de lugar entre o painel e a barra lateral conforme a largura
+const botaoAbrirPastas = document.querySelector("#abrir-pastas");		// Botão "Pastas e notas" da página (abre o painel)
+const rotuloDoBotaoPastas = document.querySelector("#rotulo-pastas");	// Texto desse botão ("Pastas e notas · 3")
+const botaoFecharPastas = document.querySelector("#fechar-pastas");		// Botão "Fechar" do painel
+const tituloDasPastas = document.querySelector("#titulo-pastas");		// Título "Pastas e notas" (no painel, com o nome da anotação)
+const avisoDasPastas = document.querySelector("#aviso-pastas");			// Linha de avisos do painel ("Anexando…", "Arquivo anexado"...)
+const botaoNovaNota = document.querySelector("#nova-nota");				// Botão "+ Nota" (fora das pastas)
+const botaoNovaPasta = document.querySelector("#nova-pasta");			// Botão "+ Pasta" (fora das pastas)
+const botaoNovoArquivo = document.querySelector("#novo-arquivo");		// Botão "+ Arquivo" (fora das pastas)
 const listaDaArvore = document.querySelector("#arvore");				// <ul> onde a árvore é desenhada
 const janelaDaArvore = document.querySelector("#janela");				// Janelinha (<dialog>) das ações, dos nomes de pasta e do "mover para…"
 const formularioDaJanela = document.querySelector("#janela-form");		// <form> da janelinha (o Enter envia)
@@ -19,7 +23,7 @@ const botoesDaJanela = document.querySelector("#janela-botoes");		// Botões do 
 const CHAVE_PASTAS_ABERTAS = "anotaverso-pastas-abertas";				// Nome da gaveta do localStorage onde ficam as pastas abertas (para a árvore continuar como estava depois de recarregar)
 const NOME_NOVA_NOTA = "Nova nota";										// Nome que uma nota recém-criada recebe (o campo do nome já abre selecionado para trocar)
 const TAMANHO_MAXIMO_NOME_DE_PASTA = 200;								// Quantas letras cabem no nome de uma pasta
-const TELA_ESTREITA = window.matchMedia("(max-width: 860px)");			// Em telas estreitas a barra lateral vira uma caixa que abre e fecha em cima da nota
+const TELA_LARGA = window.matchMedia("(min-width: 840px)");			// Nas telas largas as pastas e notas ficam fixas à esquerda; nas estreitas, num painel que sobe de baixo (a mesma largura do css/arvore.css)
 const URI_SVG = "http://www.w3.org/2000/svg";							// Endereço que identifica os elementos SVG
 const COMPARADOR_DE_NOMES = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });	// Compara nomes sem ligar para acentos e maiúsculas e lendo números como números ("Aula 2" vem antes de "Aula 10")
 const ICONES = {														// Desenhos dos ícones: cada peça é [elemento, atributos], desenhada num quadrado de 20 por 20
@@ -34,9 +38,8 @@ const ICONES = {														// Desenhos dos ícones: cada peça é [elemento, 
 
 /* ---------- Estado ---------- */
 let arvorePlanetaId = null;												// Id do planeta cujas pastas e notas aparecem (null antes de a árvore ser iniciada)
-let arvoreAcoes = null;													// Funções do anotacao.js que esta barra chama: { abrir, apagar, avisar }
-let itemAbertoNaArvore = { tipo: "planeta", id: null };					// O que está aberto no cartão ao lado: o planeta (a anotação principal) ou uma nota
-let destinoDosNovos = null;												// Id da pasta onde entram as novas notas e pastas (null: fora de qualquer pasta)
+let arvoreAcoes = null;													// Funções do anotacao.js chamadas daqui: { abrir, apagar, avisar, inserirAnexo }
+let itemAbertoNaArvore = { tipo: "planeta", id: null };					// O que está aberto na página: o planeta (a anotação principal) ou uma nota
 let aoEnviarJanela = null;												// Função que o Enter (ou o botão principal) da janelinha executa (null quando não há)
 let focoAoFecharJanela = null;											// O que recebe o foco quando a janelinha fecha: { tipo, id, mais } (null: o navegador devolve o foco ao botão de antes)
 const pastasAbertas = new Set(lerPastasAbertas());						// Ids das pastas abertas (mostrando o que há dentro delas)
@@ -187,7 +190,6 @@ function montarPasta(pasta, nivel, mapas) {
 	const linha = document.createElement("div");						// Linha
 	linha.className = "arvore-linha";									// O CSS desenha a linha
 	linha.style.setProperty("--nivel", String(nivel));					// Recuo: um passo por nível
-	if (destinoDosNovos === pasta.id) linha.classList.add("destino");	// É a pasta onde entram as novas notas e pastas: o CSS marca
 	const botao = document.createElement("button");						// Clicar na pasta abre ou fecha
 	botao.type = "button";												// Não envia formulário
 	botao.className = "arvore-nome";									// O CSS desenha o botão
@@ -270,13 +272,14 @@ function montarFilhos(paiId, nivel, mapas) {
 	return lista;														// Lista pronta
 }
 
-// Função que escreve a frase do destino (onde entram as novas notas e pastas) e liga ou desliga o botão "+ Pasta" (uma pasta no último nível não aceita subpastas)
-function escreverDestino(mapas) {
-	const pasta = destinoDosNovos === null ? null : mapas.pastasPorId.get(destinoDosNovos);	// A pasta de destino (ou null)
-	textoDoDestino.textContent = "Novos itens entram " + (pasta ? "em “" + pasta.nome + "”." : "fora de qualquer pasta.");	// Frase (textContent: texto seguro)
-	const semEspaco = Boolean(pasta) && profundidadeDaPasta(mapas.dados, pasta) >= PROFUNDIDADE_MAXIMA_DE_PASTAS;	// A pasta de destino já está no último nível?
-	botaoNovaPasta.disabled = semEspaco;								// Sem espaço para subpastas: o botão fica desligado
-	botaoNovaPasta.title = semEspaco ? "Esta pasta já está no último nível: não cabem mais pastas dentro dela" : "";	// Dica que explica o botão desligado
+// Função que escreve quantos itens há no planeta no botão "Pastas e notas" e o nome da anotação no título do painel
+function escreverContagem(mapas) {
+	let total = 0;														// Pastas, notas e arquivos do planeta
+	mapas.pastasPorPai.forEach(function (lista) { total += lista.length; });	// Pastas
+	mapas.notasPorPasta.forEach(function (lista) { total += lista.length; });	// Notas
+	mapas.arquivosPorPasta.forEach(function (lista) { total += lista.length; });	// Arquivos
+	rotuloDoBotaoPastas.textContent = total > 0 ? "Pastas e notas · " + total : "Pastas e notas";	// "Pastas e notas · 3" (textContent: texto seguro)
+	tituloDasPastas.textContent = TELA_LARGA.matches ? "Pastas e notas" : "Pastas e notas · " + mapas.planeta.nome;	// No painel, com o nome da anotação; na barra lateral ele já está logo abaixo
 }
 
 // Função que dá o foco a um item da árvore: foco = { tipo, id, mais }; "mais" true escolhe o botão de ações em vez do nome
@@ -286,10 +289,15 @@ function focarNaArvore(foco) {
 	if (alvo) alvo.focus({ preventScroll: false });						// Dá o foco (a barra rola até ele, se preciso)
 }
 
-// Função que devolve o foco à árvore depois de ela ser redesenhada: ao item pedido ou, se a árvore está escondida (telas estreitas), ao botão que a mostra
+// Função que diz se a árvore está à vista: sempre nas telas largas; nas estreitas, só com o painel aberto
+function arvoreAVista() {
+	return TELA_LARGA.matches || painelDasPastas.open;					// Barra lateral ou painel aberto
+}
+
+// Função que devolve o foco à árvore depois de ela ser redesenhada: ao item pedido ou, se ela está escondida (painel fechado), ao botão que abre o painel
 function devolverFocoAArvore(foco) {
-	if (corpoDaBarra.hidden) botaoAlternarBarra.focus({ preventScroll: true });	// Árvore escondida: o foco vai para o botão que a mostra
-	else focarNaArvore(foco);											// Árvore à mostra: o foco volta ao item
+	if (arvoreAVista()) focarNaArvore(foco);							// Árvore à vista: o foco volta ao item
+	else botaoAbrirPastas.focus({ preventScroll: true });				// Painel fechado: o foco vai para o botão que o abre
 }
 
 // Função que desenha a árvore inteira de novo; "foco" (opcional) diz quem recebe o foco depois
@@ -300,7 +308,6 @@ function desenharArvore(foco) {
 		listaDaArvore.replaceChildren();								// Esvazia a árvore
 		return;															// Nada mais a fazer
 	}
-	if (destinoDosNovos !== null && !mapas.pastasPorId.has(destinoDosNovos)) destinoDosNovos = null;	// A pasta de destino foi apagada: volta para fora das pastas
 	const raiz = document.createElement("li");							// Item do planeta, que guarda tudo o que há dentro dele
 	raiz.className = "arvore-item";										// O CSS sabe que é um item
 	raiz.appendChild(montarLinhaDoPlaneta(mapas.planeta));				// Linha do planeta
@@ -310,17 +317,17 @@ function desenharArvore(foco) {
 	} else {															// Se não há nada
 		const vazio = document.createElement("p");						// Dica
 		vazio.className = "arvore-vazio";								// O CSS deixa a dica discreta
-		vazio.textContent = "Ainda não há pastas, notas nem arquivos aqui. Use + Nota, + Pasta ou + Arquivo.";	// Texto da dica
+		vazio.textContent = "Ainda não há pastas, notas nem arquivos aqui. Crie com os botões acima.";	// Texto da dica
 		raiz.appendChild(vazio);										// Coloca a dica
 	}
-	listaDaArvore.replaceChildren(raiz);								// Troca o desenho antigo pelo novo de uma vez só (a rolagem da barra não pula)
-	escreverDestino(mapas);												// Frase do destino e botão "+ Pasta"
+	listaDaArvore.replaceChildren(raiz);								// Troca o desenho antigo pelo novo de uma vez só (a rolagem não pula)
+	escreverContagem(mapas);											// Quantos itens há (no botão) e o nome da anotação (no título do painel)
 	if (foco) focarNaArvore(foco);										// Devolve o foco a quem pediu
 }
 
 /* ---------- Janelinha ---------- */
-// Função que esvazia a janelinha e escreve o título e o texto dela; a janelinha é a mesma para as ações, o nome da pasta e o "mover para…"
-function prepararJanela(titulo, texto) {
+// Função que esvazia a janelinha e escreve o título e o texto dela; a janelinha é a mesma para as ações, o nome da pasta e o "mover para…"; "comCampo" true a põe no alto da tela do celular, para o teclado não cobrir o campo
+function prepararJanela(titulo, texto, comCampo) {
 	tituloDaJanela.textContent = titulo;								// Título (textContent: texto seguro)
 	textoDaJanela.textContent = texto;									// Texto (textContent: texto seguro)
 	textoDaJanela.hidden = texto === "";								// Sem texto: some
@@ -328,13 +335,40 @@ function prepararJanela(titulo, texto) {
 	botoesDaJanela.replaceChildren();									// Esvazia os botões
 	erroDaJanela.textContent = "";										// Sem aviso de problema
 	erroDaJanela.hidden = true;											// Esconde o aviso
+	janelaDaArvore.classList.toggle("janela-com-campo", comCampo === true);	// Com campo: no alto da tela (css/base.css)
 	aoEnviarJanela = null;												// Nenhuma ação no Enter por enquanto
 }
 
-// Função que mostra um aviso de problema dentro da janelinha
+// Função que mostra um aviso de problema dentro da janelinha (o campo de nome, se houver, fica com a borda âmbar)
 function mostrarErroDaJanela(texto) {
 	erroDaJanela.textContent = texto;									// Texto do aviso
 	erroDaJanela.hidden = false;										// Mostra o aviso
+	const campo = corpoDaJanela.querySelector(".campo");				// O campo de nome (ou null)
+	if (campo) campo.setAttribute("aria-invalid", "true");				// Borda âmbar e aviso para os leitores de tela
+}
+
+// Função que monta o rótulo e o campo de nome da janelinha (pasta ou arquivo); digitar apaga o aviso de problema
+function montarCampoDaJanela(rotuloTexto, valor) {
+	const rotulo = document.createElement("label");						// Rótulo do campo
+	rotulo.className = "campo-rotulo";									// O CSS desenha o rótulo (css/base.css)
+	rotulo.htmlFor = "janela-campo";									// Liga o rótulo ao campo
+	rotulo.textContent = rotuloTexto;									// Texto do rótulo
+	const campo = document.createElement("input");						// Campo do nome
+	campo.type = "text";												// Texto de uma linha
+	campo.id = "janela-campo";											// Id que o rótulo usa
+	campo.className = "campo";											// O CSS desenha o campo (css/base.css)
+	campo.maxLength = TAMANHO_MAXIMO_NOME_DE_PASTA;						// Limite de letras
+	campo.autocomplete = "off";											// Sem sugestões do navegador
+	campo.spellcheck = false;											// Sem sublinhado de correção
+	campo.enterKeyHint = "done";										// O Enter do teclado do celular mostra "Concluir"
+	campo.setAttribute("aria-describedby", "janela-erro");				// O aviso de problema faz parte da descrição do campo
+	campo.value = valor;												// Nome atual (ou vazio)
+	campo.addEventListener("input", function () {						// Ao digitar
+		campo.removeAttribute("aria-invalid");							// Tira a borda âmbar...
+		erroDaJanela.hidden = true;										// ...e o aviso
+	});
+	corpoDaJanela.append(rotulo, campo);								// Coloca o rótulo e o campo
+	return campo;														// Campo pronto
 }
 
 // Função que cria um botão da janelinha; "classes" são as classes do CSS e "tipo" é "button" (padrão) ou "submit" (o Enter aciona)
@@ -408,27 +442,16 @@ function abrirNomeDaPasta(config) {
 		desenharArvore();												// Mostra a árvore como está de verdade
 		return;															// Para aqui
 	}
-	prepararJanela(renomear ? "Renomear pasta" : (config.paiId ? "Nova subpasta" : "Nova pasta"), "");	// Título conforme o que vai acontecer
-	const rotulo = document.createElement("label");						// Rótulo do campo
-	rotulo.className = "janela-rotulo";									// O CSS desenha o rótulo
-	rotulo.htmlFor = "janela-campo";									// Liga o rótulo ao campo
-	rotulo.textContent = "Nome da pasta";								// Texto do rótulo
-	const campo = document.createElement("input");						// Campo do nome
-	campo.type = "text";												// Texto de uma linha
-	campo.id = "janela-campo";											// Id que o rótulo usa
-	campo.className = "janela-campo";									// O CSS desenha o campo
-	campo.maxLength = TAMANHO_MAXIMO_NOME_DE_PASTA;						// Limite de letras
-	campo.autocomplete = "off";											// Sem sugestões do navegador
-	campo.spellcheck = false;											// Sem sublinhado de correção
-	campo.value = renomear ? pastaAtual.nome : "";						// Nome atual (ou vazio para uma pasta nova)
-	corpoDaJanela.append(rotulo, campo);								// Coloca o rótulo e o campo
-	const cancelar = criarBotaoDaJanela("Cancelar", "botao vidro", "button");	// Botão "Cancelar"
+	const pastaDeCima = config.paiId ? dados.pastas.find(function (p) { return p.id === config.paiId; }) : null;	// A pasta de cima de uma subpasta nova (para dizer onde ela vai entrar)
+	prepararJanela(renomear ? "Renomear pasta" : (config.paiId ? "Nova subpasta" : "Nova pasta"), renomear ? "" : (pastaDeCima ? "Dentro de “" + pastaDeCima.nome + "”" : "Fora de qualquer pasta"), true);	// Título conforme o que vai acontecer e, numa pasta nova, onde ela vai entrar
+	const campo = montarCampoDaJanela("Nome da pasta", renomear ? pastaAtual.nome : "");	// Rótulo e campo (nome atual, ou vazio para uma pasta nova)
+	const cancelar = criarBotaoDaJanela("Cancelar", "botao-secundario", "button");	// Botão "Cancelar"
 	cancelar.addEventListener("click", function () { fecharJanela(renomear ? { tipo: "pasta", id: config.pastaId, mais: true } : null); });	// Fecha sem fazer nada
-	botoesDaJanela.append(cancelar, criarBotaoDaJanela(renomear ? "Salvar" : "Criar", "botao vidro", "submit"));	// Botões Cancelar e Salvar/Criar
+	botoesDaJanela.append(cancelar, criarBotaoDaJanela(renomear ? "Salvar" : "Criar", "botao-principal", "submit"));	// Botões Cancelar e Salvar/Criar
 	aoEnviarJanela = function () {										// O que o Enter faz
 		const nome = campo.value.trim();								// Nome sem espaços nas pontas
 		if (nome === "") {												// Nome vazio não vale
-			mostrarErroDaJanela("Escreva um nome para a pasta.");		// Avisa
+			mostrarErroDaJanela("Escreva um nome.");					// Avisa (o mesmo texto das janelinhas do Universo)
 			campo.focus();												// Volta ao campo
 			return;														// Para aqui
 		}
@@ -448,7 +471,6 @@ function abrirNomeDaPasta(config) {
 			if (pasta.paiId) pastasAbertas.add(pasta.paiId);			// A pasta de cima fica aberta, para a nova aparecer
 			pastasAbertas.add(pasta.id);								// A pasta nova já nasce aberta
 			guardarPastasAbertas();										// Lembra das pastas abertas
-			destinoDosNovos = pasta.id;									// As próximas notas e pastas entram nela (o passo natural depois de criar uma pasta)
 		}
 		fecharJanela();													// Fecha a janelinha
 		desenharArvore({ tipo: "pasta", id: pasta.id });				// Redesenha e devolve o foco à pasta
@@ -466,27 +488,15 @@ function abrirNomeDoArquivo(arquivoId) {
 		desenharArvore();												// Mostra a árvore como está de verdade
 		return;															// Para aqui
 	}
-	prepararJanela("Renomear arquivo", "");								// Título
-	const rotulo = document.createElement("label");						// Rótulo do campo
-	rotulo.className = "janela-rotulo";									// O CSS desenha o rótulo
-	rotulo.htmlFor = "janela-campo";									// Liga o rótulo ao campo
-	rotulo.textContent = "Nome do arquivo";								// Texto do rótulo
-	const campo = document.createElement("input");						// Campo do nome
-	campo.type = "text";												// Texto de uma linha
-	campo.id = "janela-campo";											// Id que o rótulo usa
-	campo.className = "janela-campo";									// O CSS desenha o campo
-	campo.maxLength = TAMANHO_MAXIMO_NOME_DE_PASTA;						// Limite de letras (o mesmo das pastas)
-	campo.autocomplete = "off";											// Sem sugestões do navegador
-	campo.spellcheck = false;											// Sem sublinhado de correção
-	campo.value = arquivo.nome;											// Nome atual
-	corpoDaJanela.append(rotulo, campo);								// Coloca o rótulo e o campo
-	const cancelar = criarBotaoDaJanela("Cancelar", "botao vidro", "button");	// Botão "Cancelar"
+	prepararJanela("Renomear arquivo", "", true);						// Título (com campo: no alto da tela do celular)
+	const campo = montarCampoDaJanela("Nome do arquivo", arquivo.nome);	// Rótulo e campo, com o nome atual (o limite de letras é o mesmo das pastas)
+	const cancelar = criarBotaoDaJanela("Cancelar", "botao-secundario", "button");	// Botão "Cancelar"
 	cancelar.addEventListener("click", function () { fecharJanela({ tipo: "arquivo", id: arquivoId, mais: true }); });	// Fecha sem fazer nada
-	botoesDaJanela.append(cancelar, criarBotaoDaJanela("Salvar", "botao vidro", "submit"));	// Botões Cancelar e Salvar
+	botoesDaJanela.append(cancelar, criarBotaoDaJanela("Salvar", "botao-principal", "submit"));	// Botões Cancelar e Salvar
 	aoEnviarJanela = function () {										// O que o Enter faz
 		const nome = campo.value.trim();								// Nome sem espaços nas pontas
 		if (nome === "") {												// Nome vazio não vale
-			mostrarErroDaJanela("Escreva um nome para o arquivo.");		// Avisa
+			mostrarErroDaJanela("Escreva um nome.");					// Avisa
 			campo.focus();												// Volta ao campo
 			return;														// Para aqui
 		}
@@ -543,7 +553,7 @@ function abrirMover(tipo, id) {
 	lugares.className = "janela-destinos";								// O CSS tira os marcadores e limita a altura
 	listarDestinos(mapas).forEach(function (destino) {					// Para cada lugar possível
 		const li = document.createElement("li");						// Item da lista
-		const botao = criarBotaoDaJanela("", "botao vidro janela-destino", "button");	// Botão do lugar
+		const botao = criarBotaoDaJanela("", "janela-destino", "button");	// Botão do lugar (uma linha da lista)
 		botao.style.setProperty("--nivel", String(destino.nivel));		// Recuo pelo nível da pasta
 		const nome = document.createElement("span");					// Nome do lugar
 		nome.className = "janela-destino-nome";							// O CSS corta nomes longos
@@ -589,7 +599,7 @@ function abrirMover(tipo, id) {
 		lugares.appendChild(li);										// Coloca o item na lista
 	});
 	corpoDaJanela.appendChild(lugares);									// Coloca a lista na janelinha
-	const cancelar = criarBotaoDaJanela("Cancelar", "botao vidro", "button");	// Botão "Cancelar"
+	const cancelar = criarBotaoDaJanela("Cancelar", "botao-secundario", "button");	// Botão "Cancelar"
 	cancelar.addEventListener("click", function () { fecharJanela({ tipo: tipo, id: id, mais: true }); });	// Fecha sem mover
 	botoesDaJanela.appendChild(cancelar);								// Coloca o botão
 	abrirJanela();														// Mostra a janelinha
@@ -613,30 +623,30 @@ function abrirAcoes(tipo, id) {
 	lista.className = "janela-acoes";									// O CSS empilha os botões
 	const acoes = [];													// Ações possíveis: { rotulo, fazer, perigo, desativada, dica }
 	if (tipo === "pasta") {												// Ações só das pastas
-		acoes.push({ rotulo: "Nova nota aqui", fazer: function () { fecharJanela(); criarNovaNota(id); } });	// Cria uma nota dentro da pasta
+		acoes.push({ rotulo: "Nova nota aqui", fazer: function () { fecharJanela(); fecharPainelDasPastas(); criarNovaNota(id); } });	// Fecha o painel e cria uma nota dentro da pasta
 		const semEspaco = profundidadeDaPasta(dados, item) >= PROFUNDIDADE_MAXIMA_DE_PASTAS;	// A pasta já está no último nível?
 		acoes.push({ rotulo: "Nova subpasta aqui", desativada: semEspaco, dica: "Esta pasta já está no último nível", fazer: function () { abrirNomeDaPasta({ paiId: id }); } });	// Cria uma pasta dentro da pasta
 		acoes.push({ rotulo: "Anexar arquivos aqui", fazer: function () { fecharJanela(); escolherArquivos({ pastaId: id, inserir: false }); } });	// Anexa arquivos dentro da pasta (função do anexos.js)
 		acoes.push({ rotulo: "Renomear", fazer: function () { abrirNomeDaPasta({ pastaId: id }); } });	// Troca o nome da pasta
 	} else if (tipo === "arquivo") {									// Ações só dos arquivos
 		acoes.push({ rotulo: "Abrir", fazer: function () { fecharJanela(); abrirVisualizador(id); } });	// Abre o visualizador (função do anexos.js)
-		acoes.push({ rotulo: "Inserir no texto", fazer: function () { fecharJanela(); arvoreAcoes.inserirAnexo(id); } });	// Põe a referência no texto aberto
+		acoes.push({ rotulo: "Inserir no texto", fazer: function () { fecharJanela(); fecharPainelDasPastas(); arvoreAcoes.inserirAnexo(id); } });	// Fecha o painel (para o texto aparecer) e põe a referência no texto aberto
 		acoes.push({ rotulo: "Renomear", fazer: function () { abrirNomeDoArquivo(id); } });	// Troca o nome do arquivo
 	} else {															// Ações só das notas
-		acoes.push({ rotulo: "Renomear", fazer: function () { fecharJanela(); arvoreAcoes.abrir("nota", id, { renomear: true }); } });	// Abre a nota com o cursor no nome
+		acoes.push({ rotulo: "Renomear", fazer: function () { fecharJanela(); fecharPainelDasPastas(); arvoreAcoes.abrir("nota", id, { renomear: true }); } });	// Fecha o painel e abre a nota com o cursor no nome
 	}
 	acoes.push({ rotulo: "Mover para…", fazer: function () { abrirMover(tipo, id); } });	// Escolhe outra pasta
 	const rotulosDeApagar = { pasta: "Apagar pasta", nota: "Apagar nota", arquivo: "Apagar arquivo" };	// Texto do botão de apagar de cada tipo
-	acoes.push({ rotulo: rotulosDeApagar[tipo], perigo: true, fazer: function () { fecharJanela(); arvoreAcoes.apagar(tipo, id); } });	// Pede a confirmação para apagar
+	acoes.push({ rotulo: rotulosDeApagar[tipo], perigo: true, fazer: function () { fecharJanela(); arvoreAcoes.apagar(tipo, id); } });	// Apaga (o aviso "Desfazer" traz de volta)
 	acoes.forEach(function (acao) {										// Para cada ação
-		const botao = criarBotaoDaJanela(acao.rotulo, "botao vidro janela-acao" + (acao.perigo ? " perigo" : ""), "button");	// Botão da ação
+		const botao = criarBotaoDaJanela(acao.rotulo, "menu-item janela-acao" + (acao.perigo ? " menu-perigo" : ""), "button");	// Botão da ação: uma linha inteira, como os itens do menu ⋯ (css/base.css); apagar em vermelho
 		botao.disabled = Boolean(acao.desativada);						// Ação impossível: desligada
 		if (acao.desativada) botao.title = acao.dica;					// Explica por que está desligada
 		botao.addEventListener("click", acao.fazer);					// Clique: executa
 		lista.appendChild(botao);										// Coloca o botão
 	});
 	corpoDaJanela.appendChild(lista);									// Coloca os botões na janelinha
-	const fechar = criarBotaoDaJanela("Fechar", "botao vidro", "button");	// Botão "Fechar"
+	const fechar = criarBotaoDaJanela("Fechar", "botao-secundario", "button");	// Botão "Fechar"
 	fechar.addEventListener("click", function () { fecharJanela({ tipo: tipo, id: id, mais: true }); });	// Fecha e devolve o foco ao botão de ações
 	botoesDaJanela.appendChild(fechar);									// Coloca o botão
 	abrirJanela();														// Mostra a janelinha
@@ -644,11 +654,10 @@ function abrirAcoes(tipo, id) {
 }
 
 /* ---------- Eventos da árvore ---------- */
-// Função que abre ou fecha uma pasta; ela também vira o destino das novas notas e pastas
+// Função que abre ou fecha uma pasta (só isso: para criar dentro dela, use os três pontinhos)
 function alternarPasta(pastaId) {
 	if (pastasAbertas.has(pastaId)) pastasAbertas.delete(pastaId);		// Estava aberta: fecha
 	else pastasAbertas.add(pastaId);									// Estava fechada: abre
-	destinoDosNovos = pastaId;											// A pasta clicada vira o destino das novas notas e pastas
 	guardarPastasAbertas();												// Lembra das pastas abertas
 	desenharArvore({ tipo: "pasta", id: pastaId });						// Redesenha e devolve o foco à pasta
 }
@@ -672,8 +681,10 @@ listaDaArvore.addEventListener("click", function (evento) {				// Evento de cliq
 	}
 	if (evento.button !== 0 || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.metaKey) return;	// Clique especial (nova aba, por exemplo): o navegador cuida
 	evento.preventDefault();											// Impede o navegador de abrir o link por conta própria (a página não recarrega)
-	arvoreAcoes.abrir(nome.dataset.tipo, nome.dataset.id);				// Abre o planeta ou a nota no cartão ao lado
-	devolverFocoAArvore({ tipo: nome.dataset.tipo, id: nome.dataset.id });	// A árvore foi redesenhada: o foco volta ao item escolhido (quem usa o teclado não perde o lugar)
+	const noPainel = painelDasPastas.open;								// Escolhido no painel (telas estreitas)?
+	fecharPainelDasPastas();											// O painel fecha para o texto aparecer (o foco volta ao botão "Pastas e notas")
+	arvoreAcoes.abrir(nome.dataset.tipo, nome.dataset.id);				// Abre o planeta ou a nota na página
+	if (!noPainel) focarNaArvore({ tipo: nome.dataset.tipo, id: nome.dataset.id });	// Barra lateral: a árvore foi redesenhada e o foco volta ao item escolhido (quem usa o teclado não perde o lugar)
 });
 
 // Botão direito (ou toque longo) numa pasta ou nota: abre as ações dela, como os três pontinhos
@@ -684,70 +695,110 @@ listaDaArvore.addEventListener("contextmenu", function (evento) {		// Evento do 
 	abrirAcoes(nome.dataset.tipo, nome.dataset.id);						// Abre as ações do item
 });
 
-// Botão "+ Nota": cria uma nota no destino atual
+// Botão "+ Nota": cria uma nota fora das pastas (para criar numa pasta, use os três pontinhos dela)
 botaoNovaNota.addEventListener("click", function () {					// Evento de clique
-	criarNovaNota(destinoDosNovos);										// Cria e abre a nota
+	fecharPainelDasPastas();											// O painel fecha: a nota nova aparece com o nome selecionado
+	criarNovaNota(null);												// Cria e abre a nota
 });
 
-// Botão "+ Pasta": pede o nome e cria uma pasta no destino atual
+// Botão "+ Pasta": pede o nome e cria uma pasta fora das pastas
 botaoNovaPasta.addEventListener("click", function () {					// Evento de clique
-	abrirNomeDaPasta({ paiId: destinoDosNovos });						// Abre a janelinha do nome
+	abrirNomeDaPasta({ paiId: null });									// Abre a janelinha do nome (por cima do painel)
 });
 
-// Botão "+ Arquivo": anexa imagens ou PDFs no destino atual (sem pôr a referência no texto)
+// Botão "+ Arquivo": anexa imagens ou PDFs fora das pastas (sem pôr a referência no texto)
 botaoNovoArquivo.addEventListener("click", function () {				// Evento de clique
-	escolherArquivos({ pastaId: destinoDosNovos, inserir: false });		// Abre o seletor de arquivos (função do anexos.js)
+	escolherArquivos({ pastaId: null, inserir: false });				// Abre o seletor de arquivos (função do anexos.js)
 });
 
-// Função que acerta o texto e o estado do botão que mostra ou esconde a árvore (telas estreitas)
-function atualizarBotaoAlternar() {
-	const aberta = !corpoDaBarra.hidden;								// A árvore está à mostra?
-	botaoAlternarBarra.setAttribute("aria-expanded", String(aberta));	// Avisa os leitores de tela
-	botaoAlternarBarra.textContent = aberta ? "Ocultar" : "Mostrar";	// Texto do botão
+/* ---------- Painel (telas estreitas) e barra lateral (telas largas) ---------- */
+// Função que põe as pastas e notas no lugar certo para a largura da tela: na barra lateral fixa (larga) ou dentro do painel (estreita)
+function posicionarPastas() {
+	const larga = TELA_LARGA.matches;									// Tela larga?
+	const focado = document.activeElement;								// Quem tem o foco agora
+	const tinhaFoco = conteudoDasPastas.contains(focado);				// O foco estava nas pastas e notas? (mudar de lugar faz perder o foco)
+	if (larga && painelDasPastas.open) painelDasPastas.close();			// Alargou com o painel aberto: fecha o painel (a barra lateral toma o lugar dele)
+	(larga ? barraLateral : painelDasPastas).appendChild(conteudoDasPastas);	// Muda de lugar
+	barraLateral.hidden = !larga;										// Barra lateral só nas telas largas
+	botaoAbrirPastas.hidden = larga;									// O botão da página só nas estreitas
+	botaoFecharPastas.hidden = larga;									// O "Fechar" só no painel
+	if (tinhaFoco) {													// O foco estava lá
+		if (larga) focado.focus({ preventScroll: true });				// Barra lateral à vista: devolve o foco ao mesmo lugar
+		else botaoAbrirPastas.focus({ preventScroll: true });			// Painel fechado: o foco vai para o botão que o abre
+	}
+	if (arvorePlanetaId !== null) desenharArvore();						// O título muda conforme o lugar
+	acertarLugarDoDesfazer();											// O aviso "Desfazer" muda de lugar junto
 }
 
-// Botão "Mostrar / Ocultar" (telas estreitas): abre ou fecha a árvore
-botaoAlternarBarra.addEventListener("click", function () {				// Evento de clique
-	corpoDaBarra.hidden = !corpoDaBarra.hidden;							// Troca
-	atualizarBotaoAlternar();											// Acerta o botão
+// Função que põe o aviso "Desfazer" onde ele não cobre nada: na barra lateral (tela larga), no painel aberto (que cobre a página) ou preso ao pé da tela
+function acertarLugarDoDesfazer() {
+	mudarLugarDoDesfazer(TELA_LARGA.matches ? barraLateral : (painelDasPastas.open ? painelDasPastas : document.body));	// Função do desfazer.js
+}
+
+// Função que abre o painel das pastas e notas (telas estreitas) com o foco no item aberto (a árvore rola até ele)
+function abrirPainelDasPastas() {
+	if (TELA_LARGA.matches || painelDasPastas.open) return;				// Tela larga (a barra lateral já está à vista) ou já aberto
+	avisoDasPastas.hidden = true;										// Sem o aviso da vez anterior
+	painelDasPastas.showModal();										// Abre por cima da página (o navegador cuida do foco; o Esc e o voltar do Android fecham)
+	botaoAbrirPastas.setAttribute("aria-expanded", "true");				// Avisa os leitores de tela
+	acertarLugarDoDesfazer();											// Se o aviso "Desfazer" está à mostra, ele passa para o pé do painel
+	focarNaArvore(itemAbertoNaArvore);									// Foco no item aberto, à vista
+}
+
+// Função que fecha o painel, se estiver aberto (o navegador devolve o foco ao botão "Pastas e notas")
+function fecharPainelDasPastas() {
+	if (painelDasPastas.open) painelDasPastas.close();					// Fecha
+}
+
+// Função que repete no painel um aviso da página, se o painel estiver aberto (ele cobre a linha embaixo do nome, onde os avisos aparecem); "aviso" true destaca (algo deu errado)
+function avisarNasPastas(texto, aviso) {
+	if (!painelDasPastas.open) return;									// Painel fechado (ou tela larga): a linha embaixo do nome já está à vista
+	avisoDasPastas.hidden = texto === "";								// Sem texto: some
+	avisoDasPastas.textContent = texto;									// Texto (textContent: texto seguro)
+	avisoDasPastas.classList.toggle("aviso", Boolean(aviso));			// O CSS destaca os avisos de problema
+}
+
+// Botão "Pastas e notas": abre o painel
+botaoAbrirPastas.addEventListener("click", abrirPainelDasPastas);		// Evento de clique
+
+// Botão "Fechar" do painel
+botaoFecharPastas.addEventListener("click", fecharPainelDasPastas);		// Evento de clique
+
+// Quando o painel fecha (por qualquer motivo, até com o Esc ou o voltar do Android): avisa os leitores de tela
+painelDasPastas.addEventListener("close", function () {					// Evento disparado quando o painel fecha
+	botaoAbrirPastas.setAttribute("aria-expanded", "false");			// Painel fechado
+	acertarLugarDoDesfazer();											// O aviso "Desfazer" volta para o pé da tela
 });
 
-// Quando a tela passa de larga para estreita (ou o contrário): em tela larga a árvore fica sempre à mostra; em tela estreita começa fechada
-TELA_ESTREITA.addEventListener("change", function () {					// Evento disparado quando a largura cruza o limite
-	corpoDaBarra.hidden = TELA_ESTREITA.matches;						// Estreita: fechada; larga: aberta
-	atualizarBotaoAlternar();											// Acerta o botão
+// Toque no fundo escurecido, acima do painel: fecha
+painelDasPastas.addEventListener("click", function (evento) {			// Evento de clique
+	if (evento.target === painelDasPastas) fecharPainelDasPastas();		// O alvo é o próprio painel só quando o toque foi no fundo
 });
+
+// Quando a tela passa de larga para estreita (ou o contrário, ao girar o tablet ou mudar o tamanho da janela): as pastas e notas mudam de lugar
+TELA_LARGA.addEventListener("change", posicionarPastas);				// Evento disparado quando a largura cruza o limite
 
 /* ---------- Funções para o anotacao.js ---------- */
-// Função que liga a barra lateral a um planeta; "acoes" são as funções do anotacao.js que a barra chama: abrir(tipo, id, opcoes), apagar(tipo, id), avisar(texto) e inserirAnexo(id)
+// Função que liga as pastas e notas a um planeta; "acoes" são as funções do anotacao.js chamadas daqui: abrir(tipo, id, opcoes), apagar(tipo, id), avisar(texto) e inserirAnexo(id)
 function iniciarArvore(planetaId, acoes) {
 	arvorePlanetaId = planetaId;										// Planeta da árvore
 	arvoreAcoes = acoes;												// Funções do anotacao.js
-	barraLateral.hidden = false;										// Mostra a barra lateral
-	corpoDaBarra.hidden = TELA_ESTREITA.matches;						// Em tela estreita, a árvore começa fechada
-	atualizarBotaoAlternar();											// Acerta o botão
+	posicionarPastas();													// Barra lateral (tela larga) ou painel (tela estreita)
 }
 
-// Função que avisa a árvore qual item está aberto no cartão (tipo "planeta" ou "nota") e a redesenha; "inicial" true é a abertura da página (a árvore não fecha sozinha em tela estreita)
-function selecionarNaArvore(tipo, id, inicial) {
+// Função que avisa a árvore qual item está aberto na página (tipo "planeta" ou "nota") e a redesenha (as pastas até uma nota ficam abertas, para ela aparecer)
+function selecionarNaArvore(tipo, id) {
 	itemAbertoNaArvore = { tipo: tipo, id: id };						// Guarda o item aberto
 	if (tipo === "nota") {												// Uma nota está aberta
 		const nota = carregar().notas.find(function (n) { return n.id === id; });	// A nota
-		destinoDosNovos = nota && nota.pastaId ? nota.pastaId : null;	// As novas notas e pastas entram na pasta dela
-		if (destinoDosNovos) abrirPastasAteAqui(destinoDosNovos);		// As pastas até ela ficam abertas, para a nota aparecer
-	} else {															// O planeta está aberto
-		destinoDosNovos = null;											// As novas notas e pastas entram fora de qualquer pasta
+		if (nota && nota.pastaId) abrirPastasAteAqui(nota.pastaId);		// As pastas até ela ficam abertas
 	}
 	desenharArvore();													// Redesenha a árvore
-	if (!inicial && TELA_ESTREITA.matches) {							// Em tela estreita, depois de escolher um item
-		corpoDaBarra.hidden = true;										// Fecha a árvore para a nota aparecer
-		atualizarBotaoAlternar();										// Acerta o botão
-	}
 }
 
-// Função que dá o foco à anotação principal (o planeta) na barra lateral, ou ao botão que a mostra quando ela está escondida (usada depois de apagar algo)
+// Função que dá o foco à anotação principal (o planeta) nas pastas e notas, ou ao botão que abre o painel quando ele está fechado (usada depois de apagar algo)
 function focarNoPlanetaDaArvore() {
-	devolverFocoAArvore({ tipo: "planeta", id: arvorePlanetaId });		// Foco no planeta da árvore
+	devolverFocoAArvore({ tipo: "planeta", id: arvorePlanetaId });		// Foco no planeta da árvore (ou no botão do painel)
 }
 
 // Função que redesenha a árvore (depois de um nome mudar ou de algo ser apagado)

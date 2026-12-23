@@ -6,13 +6,32 @@
 	display: none !important;			/* Escondido sempre vence */
 }
 
-/* Página inteira: sem margem, sem rolagem e com o palco centralizado */
+/* Ao rolar até um item (pelo Tab do teclado, por exemplo), ele para embaixo da barra do topo, nunca escondido atrás dela */
+html {
+	scroll-padding-top: var(--altura-barra);	/* Faixa da barra do topo (base.css) */
+	scroll-padding-bottom: var(--faixa-desfazer, 0px);	/* Nem atrás do aviso "Desfazer", quando ele está à mostra (o desfazer.js mede) */
+}
+
+/* Altura visível da tela, para as contas do palco: em navegadores novos, sem a faixa da barra de endereço do celular (dvh); com o aviso "Desfazer" à mostra, o mapa cabe acima dele */
+:root {
+	--pe-do-mapa: var(--faixa-desfazer, 0px);	/* Quanto do pé da tela o aviso "Desfazer" ocupa (o desfazer.js mede; sem aviso, nada) */
+	--altura-tela: calc(100vh - var(--pe-do-mapa));	/* Reserva para navegadores sem "dvh" */
+}
+@supports (height: 100dvh) {
+	:root {
+		--altura-tela: calc(100dvh - var(--pe-do-mapa));	/* Altura visível de verdade */
+	}
+}
+
+/* Página inteira: sem margem, sem rolagem e com o palco centralizado no espaço que sobra embaixo da barra do topo */
 body {
 	margin: 0;							/* Tira a margem padrão (a faixa branca) */
-	height: 100vh;						/* Ocupa exatamente a altura da janela */
+	box-sizing: border-box;				/* O espaço da barra entra na altura */
+	height: var(--altura-tela);			/* Ocupa exatamente a altura visível */
+	padding-top: var(--altura-barra);	/* Reserva a faixa da barra do topo (base.css): o palco começa embaixo dela */
 	overflow: hidden;					/* Sem barras de rolagem */
 	display: grid;						/* Ativa o grid layout */
-	place-items: center;				/* Centraliza o palco na janela */
+	place-items: center;				/* Centraliza o palco no espaço que sobra */
 	background: radial-gradient(ellipse at center, #0b1030 0%, #05060f 70%);	/* Fundo do espaço: azul bem escuro no meio e quase preto nas bordas (aparece por trás dos canvas) */
 	color: #fff;						/* Texto branco */
 	font-family: system-ui, sans-serif;	/* Fonte padrão do sistema */
@@ -45,21 +64,8 @@ body {
 	pointer-events: none;				/* Cliques atravessam a poeira */
 }
 
-/* ---------- Painéis e textos de vidro ---------- */
-/* Vidro colorless (estilo Apple): branco translúcido, borda sutil e desfoque leve */
-.vidro {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05));	/* Branco translúcido, sem cor */
-	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
-	border-radius: 16px;				/* Cantos arredondados */
-	-webkit-backdrop-filter: blur(2px);	/* Desfoque do fundo (Safari) */
-	backdrop-filter: blur(2px);			/* Desfoque do fundo */
-	box-shadow:
-		inset 1px 1px 0 rgb(255 255 255 / 0.5),
-		inset -1px -1px 0 rgb(255 255 255 / 0.5),
-		0 12px 40px rgb(0 0 0 / 0.35);
-}
-
-/* Textos fixos de cada tela (título e aviso): uma camada que cobre a janela e não atrapalha o mouse */
+/* ---------- Textos por cima do mapa ---------- */
+/* Textos fixos de cada tela (aviso e cartões com os nomes): uma camada que cobre a janela e não atrapalha o mouse */
 .textos {
 	position: fixed;					/* Fixa na janela */
 	inset: 0;							/* Cobre a janela toda */
@@ -67,110 +73,311 @@ body {
 	pointer-events: none;				/* Cliques atravessam a camada */
 }
 
-/* Título no canto superior esquerdo */
-.titulo {
-	position: absolute;					/* Posicionado dentro da camada de textos */
-	top: calc(24px + env(safe-area-inset-top));		/* Distância do topo (no iPhone, conta a partir da área segura: abaixo da barra de status e do recorte da câmera; fora dele, o env() vale 0) */
-	left: calc(32px + env(safe-area-inset-left));	/* Distância da borda esquerda (no iPhone deitado, a partir do recorte da câmera) */
-	margin: 0;							/* Tira a margem padrão do título */
-	max-width: calc(100% - 600px);		/* Deixa espaço para os botões do canto direito (até quatro): nomes longos não passam por cima deles */
-	overflow: hidden;					/* O que passa do espaço é escondido... */
-	text-overflow: ellipsis;			/* ...e termina com "…" */
-	white-space: nowrap;				/* Título numa linha só */
-	text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);	/* Sombra para o texto ficar legível sobre o fundo */
-}
-
-/* Aviso (sem galáxias, sem posição...): caixinha de vidro no canto inferior esquerdo */
+/* Aviso (sem galáxias, sem posição...): caixa sólida no canto inferior esquerdo, com texto de leitura */
 .aviso {
 	position: absolute;					/* Posicionado dentro da camada de textos */
-	left: calc(32px + env(safe-area-inset-left));	/* Distância da borda esquerda (fora do recorte da câmera) */
-	bottom: calc(24px + env(safe-area-inset-bottom));	/* Distância da borda de baixo (no iPhone, acima da barrinha de baixo) */
+	left: calc(var(--margem) + env(safe-area-inset-left));	/* Mesma margem das telas (fora do recorte da câmera) */
+	bottom: calc(16px + env(safe-area-inset-bottom) + var(--pe-do-mapa));	/* Perto da borda de baixo (no iPhone, acima da barrinha de baixo) ou acima do aviso "Desfazer" */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	max-width: min(400px, calc(100% - 2 * var(--margem) - env(safe-area-inset-left) - env(safe-area-inset-right)));	/* Nunca passa da largura da janela */
 	margin: 0;							/* Tira a margem padrão do parágrafo */
-	padding: 8px 12px;					/* Espaço interno do aviso */
-	max-width: 320px;					/* Largura máxima, para o texto quebrar em linhas */
-	font-size: 14px;					/* Tamanho do texto */
+	padding: 12px 16px;					/* Espaço interno do aviso */
+	border: 1px solid var(--linha);		/* Borda discreta */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: var(--superficie);		/* Superfície sólida: o texto não depende do que está atrás */
+	color: var(--texto);				/* Texto principal */
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	pointer-events: auto;				/* O aviso recebe toques (pode ter botões), mesmo dentro da camada de textos que deixa os cliques passarem */
 }
 
-/* ---------- Botões do canto superior direito ---------- */
-/* Grupo de botões: fica fixo no canto, em linha, acima de tudo (a poeira do zoom passa por baixo deles) */
-#acoes {
-	position: fixed;					/* Fixo na janela */
-	top: calc(24px + env(safe-area-inset-top));		/* Distância do topo (no iPhone, abaixo da barra de status e do recorte da câmera) */
-	right: calc(24px + env(safe-area-inset-right));	/* Distância da borda direita (fora do recorte da câmera) */
-	z-index: 3;							/* Acima de tudo, inclusive da poeira do zoom */
-	display: flex;						/* Botões lado a lado */
-	align-items: center;				/* Alinha os botões na vertical */
-	flex-wrap: wrap;					/* Se não couberem numa linha, os botões descem para a próxima (em vez de sair da janela) */
-	justify-content: flex-end;			/* Encosta os botões na direita */
-	max-width: calc(100% - 48px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Nunca passa da largura da janela (24px de folga de cada lado, além da área do recorte da câmera) */
-	gap: 10px;							/* Espaço entre os botões */
+/* Durante o zoom, nada do aviso recebe toques */
+body.em-transicao .aviso {
+	pointer-events: none;				/* Toques atravessam */
 }
 
-/* Cada botão: vidro com texto branco, sem sublinhado e com mãozinha */
-.botao {
-	padding: 10px 18px;					/* Espaço interno do botão */
-	color: #fff;						/* Texto branco (em vez do azul padrão de link) */
+/* Frase do aviso, numa linha própria */
+.aviso-texto {
+	display: block;						/* Linha própria */
+}
+
+/* Botões do aviso: embaixo da frase, quebrando de linha se não couberem */
+.aviso-acoes {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebram de linha se não couberem */
+	gap: 8px;							/* Espaço entre os alvos */
+	margin-top: 12px;					/* Espaço até a frase */
+}
+
+/* ---------- Botão Lista/Mapa (barra do topo) ---------- */
+/* Botão de texto com ícone, do tamanho dos outros alvos da barra */
+.botao-modo {
+	display: inline-flex;				/* Ícone e texto lado a lado */
+	flex: none;							/* Nunca encolhe (quem encolhe é o título) */
+	align-items: center;				/* Tudo no meio da altura */
+	box-sizing: border-box;				/* O espaço interno entra no tamanho */
+	min-width: var(--alvo);				/* Alvo de toque de pelo menos 48px... */
+	height: var(--alvo);				/* ...em largura e altura */
+	padding: 0 12px;					/* Espaço dos lados */
+	border: 0;							/* Sem borda */
+	border-radius: 12px;				/* Cantos arredondados (aparecem ao tocar e no foco) */
+	background: transparent;			/* Sem fundo em repouso */
+	color: var(--texto);				/* Texto principal */
+	font: inherit;						/* Mesma fonte da página (o <button> usa outra por padrão) */
+	font-size: 16px;					/* Tamanho do texto */
+	font-weight: 500;					/* Um pouco mais forte que o texto comum */
+	line-height: 24px;					/* Altura da linha */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
+}
+
+/* Botão pressionado */
+.botao-modo:active {
+	background: var(--superficie-alta);	/* Fundo um pouco mais claro enquanto o dedo está nele */
+}
+
+/* Conteúdo de cada modo: ícone e texto */
+.mostra-mapa,
+.mostra-lista {
+	display: inline-flex;				/* Ícone e texto lado a lado */
+	align-items: center;				/* No meio da altura */
+	gap: 8px;							/* Espaço entre o ícone e o texto */
+}
+
+/* No modo Lista o botão oferece o mapa; no modo Mapa, a lista (o atributo data-modo vem do index.html e do lista.js) */
+html[data-modo="mapa"] .mostra-mapa,
+html:not([data-modo="mapa"]) .mostra-lista {
+	display: none;						/* Some o conteúdo do outro modo */
+}
+
+/* ---------- Lista em níveis ---------- */
+/* Lista: superfície sólida, com espaço embaixo para o último item não encostar na borda (nem na barrinha do iPhone) */
+.lista {
+	box-sizing: border-box;				/* O espaço interno entra no tamanho */
+	padding: 8px 0 calc(32px + env(safe-area-inset-bottom) + var(--faixa-desfazer, 0px));	/* Respiro em cima e embaixo (o fim da lista nunca fica atrás do aviso "Desfazer") */
+	background: var(--superficie);		/* Superfície sólida */
+	color: var(--texto);				/* Texto principal */
+}
+
+/* Uma seção depois da outra (Recentes e Galáxias) ganha um espaço entre elas */
+.lista-secao + .lista-secao {
+	margin-top: 16px;					/* Espaço entre as seções */
+}
+
+/* Título de cada seção: pequeno, em maiúsculas e discreto */
+.lista-titulo {
+	margin: 0;							/* Sem a margem padrão do título */
+	padding: 16px calc(var(--margem) + env(safe-area-inset-right)) 8px calc(var(--margem) + env(safe-area-inset-left));	/* Margem das telas (fora do recorte da câmera) */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	letter-spacing: 0.06em;				/* Letras um pouco afastadas (ajuda a ler as maiúsculas) */
+	text-transform: uppercase;			/* Em maiúsculas */
+	color: var(--texto-2);				/* Mais discreto que os itens */
+}
+
+/* Itens um embaixo do outro, com um espaço entre os alvos de toque */
+.lista-itens {
+	display: grid;						/* Itens empilhados */
+	gap: 4px;							/* Espaço entre os alvos */
+	margin: 0;							/* Sem a margem padrão da lista */
+	padding: 0;							/* Sem o recuo padrão da lista */
+	list-style: none;					/* Sem os marcadores padrão */
+}
+
+/* Item: a linha inteira é o alvo (64px de altura, com nome e detalhe) */
+.lista-item {
+	display: flex;						/* Marca, textos e seta lado a lado */
+	align-items: center;				/* Tudo no meio da altura */
+	gap: 16px;							/* Espaço entre a marca, os textos e a seta */
+	box-sizing: border-box;				/* O espaço interno entra na altura */
+	min-height: 64px;					/* Alvo de toque confortável (cresce se o nome quebrar em duas linhas) */
+	padding: 10px calc(var(--margem) - 4px + env(safe-area-inset-right)) 10px calc(var(--margem) + env(safe-area-inset-left));	/* Margem das telas (a seta já tem um respiro próprio à direita) */
+	color: var(--texto);				/* Texto principal (em vez do azul padrão de link) */
 	text-decoration: none;				/* Sem sublinhado */
-	font-family: inherit;				/* Usa a mesma fonte da página (o <button> usa outra por padrão) */
-	font-size: 15px;					/* Tamanho do texto */
-	line-height: normal;				/* Altura de linha igual à dos links, para os botões ficarem do mesmo tamanho */
-	white-space: nowrap;				/* O texto do botão fica numa linha só (quem quebra é o grupo de botões) */
-	cursor: pointer;					/* Mãozinha ao passar o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android (o estado pressionado vem abaixo) */
 }
 
-/* Botão um pouco mais claro ao passar o mouse ou focar com o teclado */
-.botao:hover,
-.botao:focus-visible {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.1));	/* Vidro mais claro */
+/* Item pressionado */
+.lista-item:active {
+	background: var(--superficie-alta);	/* Um pouco mais claro enquanto o dedo está nele */
 }
 
-/* Botão de animações ligadas: vidro mais claro e borda mais forte, para dar para ver que está ativo */
-#botao-animacoes[aria-pressed="true"] {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.14));	/* Vidro mais claro, parecido com o hover */
-	border-color: rgb(255 255 255 / 0.4);	/* Borda mais forte */
+/* Foco do teclado: contorno na cor de ação, por dentro do item */
+.lista-item:focus-visible {
+	outline: 2px solid var(--acento);	/* Contorno na cor de ação */
+	outline-offset: -2px;				/* Por dentro (por fora seria cortado pela borda da tela) */
 }
 
-/* ---------- Telas estreitas (celular, tablet em pé) ---------- */
-/* Abaixo de 1100px não sobra espaço para título e botões lado a lado: os botões ficam em cima (ocupando a largura toda) e o título desce para baixo deles */
-@media (max-width: 1099px) {
-	#acoes {
-		top: calc(16px + env(safe-area-inset-top));		/* Mais perto do topo (no iPhone, abaixo da barra de status e do recorte da câmera) */
-		right: calc(16px + env(safe-area-inset-right));	/* Menos folga na direita (fora do recorte da câmera) */
-		left: calc(16px + env(safe-area-inset-left));	/* E também na esquerda: o grupo usa a largura toda */
-		max-width: none;				/* Sem limite (já está preso nos dois lados) */
-		gap: 8px;						/* Menos espaço entre os botões */
+/* Marca colorida (planeta, estrela ou galáxia), na cor que o item tem no mapa */
+.lista-marca {
+	flex: none;							/* Nunca encolhe */
+	width: 24px;						/* Tamanho da marca */
+	height: 24px;						/* Tamanho da marca */
+}
+
+/* Bloco do nome e do detalhe: ocupa o espaço que sobra */
+.lista-textos {
+	display: flex;						/* Nome e detalhe empilhados */
+	flex: 1;							/* Ocupa a largura que sobra */
+	flex-direction: column;				/* Um embaixo do outro */
+	min-width: 0;						/* Deixa o texto quebrar em vez de empurrar a seta */
+}
+
+/* Nome do item: quebra em mais linhas se for longo (nada fica escondido) */
+.lista-nome {
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 500;					/* Um pouco mais forte que o detalhe */
+	overflow-wrap: anywhere;			/* Palavras enormes também quebram */
+}
+
+/* Detalhe do item: quantidades, data ou caminho */
+.lista-detalhe {
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--texto-2);				/* Mais discreto que o nome */
+	overflow-wrap: anywhere;			/* Palavras enormes também quebram */
+}
+
+/* Seta do fim do item */
+.lista-seta {
+	flex: none;							/* Nunca encolhe */
+	color: var(--texto-2);				/* Discreta */
+}
+
+/* Linha "+ Nova…" do fim da lista: botão da largura da lista, 56px de altura, sinal e texto na cor de ação */
+.lista-criar {
+	display: flex;						/* Sinal e texto lado a lado */
+	align-items: center;				/* No meio da altura */
+	gap: 16px;							/* O mesmo espaço dos itens (o texto alinha com os nomes) */
+	box-sizing: border-box;				/* O espaço interno entra no tamanho */
+	width: 100%;						/* Largura da lista */
+	min-height: 56px;					/* Linha de uma linha só */
+	margin-top: 4px;					/* O mesmo espaço entre os itens */
+	padding: 8px calc(var(--margem) + env(safe-area-inset-right)) 8px calc(var(--margem) + env(safe-area-inset-left));	/* Margem das telas */
+	border: 0;							/* Sem borda */
+	background: transparent;			/* Sem fundo em repouso */
+	color: var(--acento);				/* Cor de ação */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	text-align: left;					/* Texto à esquerda */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
+}
+
+/* Linha de criar pressionada */
+.lista-criar:active {
+	background: var(--superficie-alta);	/* Um pouco mais clara enquanto o dedo está nela */
+}
+
+/* Foco do teclado: contorno por dentro, como nos itens */
+.lista-criar:focus-visible {
+	outline: 2px solid var(--acento);	/* Contorno na cor de ação */
+	outline-offset: -2px;				/* Por dentro */
+}
+
+/* Sinal de mais: no lugar da marca colorida dos itens */
+.lista-criar-icone {
+	flex: none;							/* Nunca encolhe */
+}
+
+/* Aviso de lista vazia: o que aconteceu, o que fazer e os botões que resolvem */
+.lista-vazia {
+	padding: 24px calc(var(--margem) + env(safe-area-inset-right)) 24px calc(var(--margem) + env(safe-area-inset-left));	/* Margem das telas */
+}
+
+/* Título do aviso */
+.lista-vazia-titulo {
+	margin: 0 0 8px;					/* Espaço até a explicação */
+	font-size: 18px;					/* Tamanho do título da barra */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+}
+
+/* Explicação do aviso */
+.lista-vazia-texto {
+	margin: 0 0 24px;					/* Espaço até os botões */
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	color: var(--texto-2);				/* Mais discreta que o título */
+}
+
+/* Botões do aviso: um embaixo do outro, com espaço entre eles */
+.lista-vazia-acoes {
+	display: grid;						/* Empilhados */
+	gap: 12px;							/* Espaço entre os botões */
+	max-width: 360px;					/* Não esticam demais em telas largas */
+}
+
+/* Telas muito estreitas, como a fonte em 200% num celular: a seta (só enfeite, o item inteiro é o link) some e os espaços diminuem, para sobrar lugar para o nome */
+@media (max-width: 279px) {
+	.lista-item {
+		gap: 12px;						/* Menos espaço entre a marca e o nome */
+		padding-right: calc(12px + env(safe-area-inset-right));	/* Margem menor */
+		padding-left: calc(12px + env(safe-area-inset-left));
 	}
-	.botao {
-		padding: 8px 14px;				/* Botões um pouco menores */
-		font-size: 14px;				/* Texto um pouco menor */
+	.lista-seta {
+		display: none;					/* Sem a seta */
 	}
-	.titulo {
-		top: calc(var(--acoes-fundo, 112px) + 12px);	/* Logo abaixo dos botões (a altura deles é medida pelo navegacao.js) */
-		left: calc(20px + env(safe-area-inset-left));	/* Menos folga na esquerda (fora do recorte da câmera) */
-		max-width: calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Usa a largura toda, menos a folga dos dois lados e a área do recorte da câmera */
-		font-size: 28px;				/* Título um pouco menor */
-	}
-	.aviso {
-		left: calc(20px + env(safe-area-inset-left));	/* Menos folga na esquerda (fora do recorte da câmera) */
-		bottom: calc(16px + env(safe-area-inset-bottom));	/* Mais perto da borda de baixo (no iPhone, acima da barrinha de baixo) */
-		max-width: calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));	/* Nunca passa da largura da janela (nem entra no recorte da câmera) */
+	.lista-criar {
+		gap: 12px;						/* O mesmo espaço menor dos itens */
+		padding-right: calc(12px + env(safe-area-inset-right));	/* Margem menor */
+		padding-left: calc(12px + env(safe-area-inset-left));
 	}
 }
 
-/* Em telas de toque (dedo), os botões ganham altura mínima de 44px, o tamanho confortável para tocar */
-@media (pointer: coarse) {
-	#acoes .botao {
-		display: flex;					/* Permite centralizar o texto na altura nova */
-		align-items: center;			/* Texto no meio do botão */
-		min-height: 44px;				/* Altura mínima para o toque */
+/* Só onde há mouse: um leve destaque ao passar por cima (nada depende disso) */
+@media (hover: hover) {
+	.lista-criar:hover,
+	.botao-modo:hover,
+	.lista-item:hover {
+		background: rgb(255 255 255 / 0.06);	/* Fundo um pouco mais claro */
+	}
+}
+
+/* ---------- Lista ou Mapa, no celular e no tablet em pé ---------- */
+/* Abaixo de 840px aparece uma coisa de cada vez: no modo Lista a página rola como um documento comum (a barra de endereço do celular some ao rolar) e o mapa fica escondido; no modo Mapa, o contrário */
+@media (max-width: 839px) {
+	html[data-modo="mapa"] .lista {
+		display: none;					/* Modo Mapa: sem a lista */
+	}
+	html:not([data-modo="mapa"]) body {
+		display: block;					/* Sem o grid que centraliza o palco */
+		justify-items: normal;			/* Desfaz a centralização do palco (os navegadores novos a aplicam também fora do grid, e a lista ficaria estreita) */
+		height: auto;					/* Altura do conteúdo... */
+		min-height: 100vh;				/* ...e no mínimo a da janela */
+		overflow: visible;				/* Quem rola é a página */
+		background: var(--superficie);	/* A mesma superfície da lista, até no "puxão" do fim da rolagem */
+	}
+	html:not([data-modo="mapa"]) #palco {
+		display: none;					/* Modo Lista: sem o mapa */
+	}
+}
+
+/* Em telas muito estreitas (ou com a fonte bem ampliada) o botão Lista/Mapa fica só com o ícone, para sobrar lugar para o nome na barra; o texto continua lá para os leitores de tela */
+@media (max-width: 359px) {
+	.botao-modo {
+		justify-content: center;		/* Ícone no meio */
+		padding: 0;						/* Botão quadrado de 48px */
+	}
+	.botao-modo-rotulo {
+		position: absolute;				/* Fora do fluxo... */
+		width: 1px;						/* ...num quadradinho de 1px... */
+		height: 1px;
+		overflow: hidden;				/* ...que esconde o texto */
+		clip-path: inset(50%);			/* Invisível na tela */
+		white-space: nowrap;			/* Sem quebrar (não muda o tamanho de nada) */
 	}
 }
 
 /* ---------- Palco e telas ---------- */
-/* Palco: caixa 16:10 que sempre cabe inteira na janela */
+/* Palco: caixa que sempre cabe inteira no espaço embaixo da barra do topo; 16:10 com a tela deitada, 10:16 em pé */
 #palco {
 	position: relative;					/* Referência para as telas, que ficam dentro dele */
-	width: min(100vw, 160vh);			/* Largura: a maior que cabe sem passar da altura (16:10) */
+	width: min(100vw, calc((var(--altura-tela) - var(--altura-barra)) * 1.6));	/* Largura: a maior que cabe sem passar da altura que sobra embaixo da barra (16:10) */
 	aspect-ratio: 16 / 10;				/* Proporção 16:10 */
 }
 
@@ -179,29 +386,67 @@ body.em-transicao #palco {
 	pointer-events: none;				/* Cliques atravessam o palco */
 }
 
-/* ---------- Celular em pé: palco maior que a tela, arrastável de lado ---------- */
-/* Num celular em pé (tela de toque, estreita e mais alta que larga) o palco 16:10 ficaria minúsculo (menos de um terço da tela) e os cartões se sobreporiam. Aqui o palco ganha a altura da tela inteira, o que o deixa bem mais largo que a janela, e quem rola de lado (arrastando com o dedo) é o próprio body, não a página: assim o navegador do celular não "encolhe" a página para caber o palco inteiro. O navegacao.js começa com o palco centralizado */
-@media (max-width: 600px) and (orientation: portrait) and (pointer: coarse) {
-	html {
-		overflow: hidden;				/* A página em si nunca rola nem encolhe; com isso o "overflow" do body deixa de valer para a janela e passa a valer só para o próprio body */
+/* ---------- Tela em pé: o mapa gira ---------- */
+/* Celular ou tablet em pé: o palco vira 10:16 e cabe inteiro na tela, sem rolar de lado (a mesma condição está no espiral.js, que gira os desenhos) */
+@media (max-width: 839px) and (orientation: portrait) {
+	#palco {
+		width: min(100vw, calc((var(--altura-tela) - var(--altura-barra)) / 1.6));	/* A maior caixa 10:16 que cabe embaixo da barra */
+		aspect-ratio: 10 / 16;			/* Proporção em pé */
+	}
+	.aviso {
+		bottom: calc(4px + env(safe-area-inset-bottom) + var(--pe-do-mapa));	/* Colado ao pé da tela, na faixa que costuma sobrar embaixo do mapa */
+		padding: 8px 12px;				/* Mais baixo, pelo mesmo motivo */
+	}
+}
+
+/* ---------- Tela larga: lista e mapa lado a lado ---------- */
+/* A partir de 840px a lista vira uma coluna fixa à esquerda, com rolagem própria, e o mapa ocupa o resto; o botão Lista/Mapa some, porque os dois estão à vista */
+@media (min-width: 840px) {
+	:root {
+		--largura-lista: 340px;			/* Largura da coluna da lista */
+		--pe-do-mapa: 0px;				/* O aviso "Desfazer" fica no pé da lista: o mapa não perde espaço */
+	}
+	.desfazer-solto {
+		width: var(--largura-lista);	/* O aviso fica na coluna da lista */
+	}
+	.desfazer-solto .desfazer {
+		margin-right: 8px;				/* Longe do recorte da câmera da direita */
+		margin-left: max(8px, env(safe-area-inset-left));	/* Alinhado com a borda da coluna */
+	}
+	.lista {
+		position: fixed;				/* Presa na janela, embaixo da barra do topo */
+		top: var(--altura-barra);		/* Começa onde a barra termina... */
+		bottom: 0;						/* ...e vai até o pé da janela */
+		left: 0;						/* Encostada na esquerda */
+		z-index: 2;						/* Acima do mapa, dos cartões e da poeira do zoom; abaixo da barra */
+		width: var(--largura-lista);	/* Largura da coluna */
+		overflow-y: auto;				/* Rola por dentro */
+		overscroll-behavior: contain;	/* A rolagem não passa para a página */
+		scroll-padding-bottom: var(--faixa-desfazer, 0px);	/* O item com foco para acima do aviso "Desfazer" */
+		border-right: 1px solid var(--linha);	/* Fio que separa a lista do mapa */
+	}
+	.lista-item {
+		padding-right: calc(var(--margem) - 4px);	/* A coluna fica longe do recorte da câmera da direita */
+	}
+	.lista-criar {
+		padding-right: var(--margem);	/* A coluna fica longe do recorte da câmera da direita */
 	}
 	body {
-		height: 100dvh;					/* Altura visível de verdade (sem a faixa da barra de endereço do celular); onde não existe "dvh", vale o 100vh da regra geral */
-		overflow-x: auto;				/* O body rola de lado... */
-		overflow-y: hidden;				/* ...mas nunca para cima ou para baixo */
-		justify-items: start;			/* Palco encostado na esquerda: centralizado, a parte da esquerda ficaria fora do alcance da rolagem */
-		scrollbar-width: none;			/* Sem barra de rolagem (Firefox) */
-	}
-	body::-webkit-scrollbar {
-		display: none;					/* Sem barra de rolagem (Chrome e Safari) */
+		padding-left: var(--largura-lista);	/* O palco se centraliza no espaço à direita da lista... */
+		padding-right: env(safe-area-inset-right);	/* ...e fora do recorte da câmera, com o celular deitado */
 	}
 	#palco {
-		width: 160vh;					/* Largura de um palco 16:10 que tem a altura da tela (reserva para navegadores sem "dvh") */
-		width: 160dvh;					/* O mesmo, com a altura visível de verdade */
-		flex: none;						/* Nunca encolhe para caber na janela */
+		width: min(calc(100vw - var(--largura-lista) - env(safe-area-inset-right)), calc((var(--altura-tela) - var(--altura-barra)) * 1.6));	/* A maior caixa 16:10 que cabe ao lado da lista (e fora do recorte) */
 	}
-	body.em-transicao {
-		overflow: hidden;				/* Durante o zoom ninguém arrasta o palco de lado */
+	.aviso {
+		left: calc(var(--largura-lista) + var(--margem));	/* O aviso fica no lado do mapa */
+		max-width: min(400px, calc(100% - var(--largura-lista) - 2 * var(--margem)));	/* Sem passar da largura do mapa */
+	}
+	.aviso-acoes {
+		display: none;					/* A lista ao lado já mostra os mesmos botões: o aviso do mapa fica só com o texto */
+	}
+	.botao-modo {
+		display: none;					/* Os dois modos estão à vista: não há o que trocar */
 	}
 }
 
@@ -383,7 +628,7 @@ a.planeta:focus-visible .aro {
 	}
 }
 
-/* Planeta: a área invisível maior recebe o mouse; o corpo só aparece (o nome fica no cartão de vidro) */
+/* Planeta: a área invisível maior recebe o mouse; o corpo só aparece (o nome fica no cartão) */
 .planeta .area {
 	fill: transparent;					/* Transparente, mas ainda recebe o mouse */
 }
@@ -393,13 +638,13 @@ a.planeta:focus-visible .aro {
 	pointer-events: none;				/* Cliques e hover atravessam o corpo */
 }
 
-/* ---------- Cartões de vidro (nomes por cima do mapa) ---------- */
+/* ---------- Cartões (nomes por cima do mapa) ---------- */
 /* Camada dos cartões de cada tela: cobre a janela e não atrapalha o mouse (só os cartões clicáveis recebem cliques); some durante o zoom e volta, devagar, quando ele termina */
 .cartoes {
 	position: absolute;					/* Dentro do grupo de textos da tela */
 	inset: 0;							/* Cobre a janela toda */
 	pointer-events: none;				/* Cliques atravessam a camada */
-	transition: opacity 0.3s ease;		/* Some e aparece suavemente */
+	transition: opacity 0.2s ease;		/* Some e aparece suavemente */
 }
 
 /* Durante o zoom os cartões somem (andam em pixels e não crescem com o mapa); voltam quando o zoom termina */
@@ -407,31 +652,39 @@ body.em-transicao .cartoes {
 	opacity: 0;							/* Camada invisível enquanto o zoom toca */
 }
 
-/* Cartão: um vidro pequeno com o nome; o JS põe cada um no lugar por "transform" (começa no canto da janela) */
+/* Cartão: superfície sólida com o nome (o texto não depende do que está atrás); o JS põe cada um no lugar por "transform" (começa no canto da janela) */
 .cartao {
 	position: absolute;					/* Solto na camada, posicionado pelo JS */
 	left: 0;							/* Começa no canto superior esquerdo... */
 	top: 0;								/* ...e o JS o leva até o ponto certo */
-	box-sizing: border-box;				/* O padding entra na largura máxima */
-	width: max-content;					/* Largura do texto, sem quebrar linha... */
+	display: flex;						/* Nome e detalhe empilhados... */
+	flex-direction: column;				/* ...um embaixo do outro... */
+	justify-content: center;			/* ...no meio da altura */
+	box-sizing: border-box;				/* O espaço interno e a borda entram nas medidas */
+	width: max-content;					/* Largura do texto... */
 	max-width: 220px;					/* ...até este limite (nomes maiores terminam com "…") */
-	padding: 6px 14px 7px;				/* Espaço interno do cartão */
-	border-radius: 12px;				/* Cantos arredondados, um pouco menores que os dos painéis */
+	padding: 6px 12px;					/* Espaço interno do cartão */
+	border: 1px solid var(--borda-campo);	/* Contorno com contraste de 3:1, como o dos campos */
+	border-radius: 12px;				/* Cantos arredondados, como os dos botões */
+	background: var(--superficie);		/* Superfície sólida */
+	color: var(--texto);				/* Texto principal */
 	text-align: center;					/* Texto centralizado */
-	color: #fff;						/* Texto branco */
 	pointer-events: none;				/* Por padrão o cartão não recebe o mouse (o que está atrás dele continua acessível) */
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.04)), rgb(10 12 28 / 0.4);	/* Vidro branco translúcido sobre um fundo escuro leve: o texto continua legível mesmo sobre o núcleo claro da galáxia */
-	-webkit-backdrop-filter: blur(4px);	/* Desfoque do fundo (Safari), um pouco maior que o dos painéis */
-	backdrop-filter: blur(4px);			/* Desfoque do fundo */
-	box-shadow:
-		inset 1px 1px 0 rgb(255 255 255 / 0.4),
-		inset -1px -1px 0 rgb(255 255 255 / 0.25),
-		0 6px 20px rgb(0 0 0 / 0.35);	/* Brilho nas bordas e sombra mais leve que a dos painéis */
-	transition: background 0.25s, border-color 0.25s, opacity 0.25s;	/* Mudanças suaves de destaque e profundidade */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android (o estado pressionado vem abaixo) */
+	transition: background-color 0.2s, border-color 0.2s;	/* Mudanças suaves de destaque */
 	animation: cartao-aparece 0.2s ease-out;	/* Aparece com um fade rápido sempre que passa a ser mostrado */
 }
 
-/* Cartão clicável (os do Universo): recebe o mouse e mostra a mãozinha */
+/* Em tela de toque o cartão é o alvo principal (a estrela e o planeta são pequenos): nunca menos de 44px */
+@media (pointer: coarse) {
+	.cartao {
+		min-width: 44px;				/* Alvo de toque: largura... */
+		min-height: 44px;				/* ...e altura */
+		padding: 3px 10px;				/* Duas linhas de 18px cabem nos 44px */
+	}
+}
+
+/* Cartão clicável: recebe o toque e mostra a mãozinha */
 .cartao.clicavel {
 	pointer-events: auto;				/* Recebe o mouse */
 	cursor: pointer;					/* Mãozinha ao passar o mouse */
@@ -452,19 +705,21 @@ body.em-transicao .cartao {
 	pointer-events: none;				/* Cliques atravessam */
 }
 
-/* Cartão em destaque (mouse no objeto ou no cartão; no Sistema, mouse ou foco do teclado no planeta): vidro mais claro e borda mais forte */
+/* Cartão em destaque (mouse no objeto ou no cartão; no Sistema, mouse ou foco do teclado no planeta) ou pressionado: superfície mais clara e contorno na cor de ação */
 .cartao.em-destaque,
+.cartao.clicavel:active,
+.planeta:active .cartao,
 .planeta:hover .cartao,
 .planeta:focus-visible .cartao {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.12)), rgb(10 12 28 / 0.4);	/* Vidro mais claro (com o mesmo fundo escuro leve) */
-	border-color: rgb(255 255 255 / 0.4);	/* Borda mais forte */
+	background: var(--superficie-alta);	/* Um pouco mais claro */
+	border-color: var(--acento);		/* Contorno na cor de ação */
 }
 
 /* Cartão de planeta (tela do Sistema): vive dentro do SVG, junto do planeta, e por isso é desenhado na mesma profundidade dele: a estrela e os planetas que passam na frente o escondem */
 .cartao-planeta {
 	overflow: visible;					/* O cartão pode passar da caixa do <foreignObject> sem ser cortado */
 	pointer-events: none;				/* Cliques e hover atravessam a caixa (quem recebe é o planeta) */
-	transition: opacity 0.3s ease;		/* Some e aparece suavemente */
+	transition: opacity 0.2s ease;		/* Some e aparece suavemente */
 }
 
 /* Durante o zoom os cartões dos planetas somem (o mapa cresce, os cartões não devem crescer junto); voltam quando o zoom termina */
@@ -490,7 +745,7 @@ body.em-transicao .cartao-planeta {
 	position: static;					/* Em vez de solto na janela, fica na linha */
 	flex: none;							/* Não encolhe nem estica */
 	transform-origin: top center;		/* A escala parte do meio da borda de cima, onde o cartão encosta no planeta */
-	transform: scale(var(--escala-inversa, 1));	/* Escala inversa à do mapa (o JS escreve a variável no <svg>) */
+	transform: translate(calc(var(--desvio-x, 0px) * var(--escala-inversa, 1)), calc(var(--desvio-y, 0px) * var(--escala-inversa, 1))) scale(var(--escala-inversa, 1));	/* Escala inversa à do mapa (o JS escreve a variável no <svg>) e o quanto o cartão sai do lugar normal dele, embaixo do planeta (o JS escreve em cada cartão, em pixels da tela) */
 }
 
 /* Cartão dentro do SVG sem fade de entrada: quando o navegador tira um planeta do desenho e o recoloca (acontece toda vez que ele passa para a frente ou para trás da estrela), uma animação de entrada recomeçaria e o cartão sumiria e voltaria, piscando; a tela do Sistema já aparece suavemente pela camada dos cartões */
@@ -506,18 +761,18 @@ body.em-transicao .cartao-planeta {
 	white-space: nowrap;				/* Nome numa linha só */
 	font-size: 14px;					/* Tamanho do nome */
 	font-weight: 600;					/* Um pouco mais forte */
-	line-height: 1.3;					/* Altura da linha */
-	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);	/* Sombra para o texto ler bem sobre o vidro */
+	line-height: 18px;					/* Altura da linha */
 }
 
-/* Detalhe: a linha menor embaixo do nome (quantidade de sistemas ou de anotações) */
+/* Detalhe: a linha embaixo do nome (quantidade de sistemas ou de anotações) */
 .cartao-detalhe {
 	display: block;						/* Uma linha própria */
 	white-space: nowrap;				/* Numa linha só */
-	font-size: 12px;					/* Menor que o nome */
-	line-height: 1.3;					/* Altura da linha */
-	color: rgb(255 255 255 / 0.8);		/* Branco um pouco mais discreto que o nome */
-	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);	/* Sombra para o texto ler bem sobre o vidro */
+	overflow: hidden;					/* O que passa da largura máxima é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	font-size: 14px;					/* Texto auxiliar: nunca menos de 14px */
+	line-height: 18px;					/* Altura da linha */
+	color: var(--texto-2);				/* Mais discreto que o nome */
 }
 
 /* Cartões fixos da tela da galáxia: um pouco mais estreitos que os do Universo, para caberem entre os sistemas (nomes maiores terminam com "…"; o nome inteiro aparece na dica do cartão) */
@@ -549,21 +804,29 @@ body.em-transicao .cartao-planeta {
 	stroke-opacity: 0.85;				/* Linha mais forte */
 }
 
-/* Galáxia cheia (13 sistemas ou mais): cartões menores, para sobrar espaço entre os sistemas (a classe "compacta" vem do cartoes-galaxia.js) */
+/* Galáxia cheia para o tamanho do mapa: os cartões mostram só o nome, para sobrar espaço entre os sistemas; a quantidade de anotações continua na lista (a classe "compacta" vem do cartoes-galaxia.js) */
 #cartoes-galaxia.compacta .cartao {
 	max-width: 150px;					/* Largura máxima menor */
-	padding: 3px 10px 4px;				/* Menos espaço interno */
-	border-radius: 10px;				/* Cantos um pouco menores */
 }
-
-/* Nome menor no cartão compacto */
-#cartoes-galaxia.compacta .cartao-nome {
-	font-size: 12px;					/* Tamanho do nome */
-}
-
-/* Detalhe menor no cartão compacto */
 #cartoes-galaxia.compacta .cartao-detalhe {
-	font-size: 10.5px;					/* Tamanho do detalhe */
+	display: none;						/* Sem a quantidade */
+}
+
+/* Onde o espaço é curto (celular em pé ou deitado), os nomes longos quebram em duas linhas em vez de terminar logo com "…" */
+@media (max-width: 839px) and (orientation: portrait), (max-height: 500px) {
+	.cartao-planeta .cartao,
+	#cartoes-galaxia.compacta .cartao {
+		max-width: 124px;				/* Mais estreitos: cabem dos dois lados do mapa */
+	}
+	#cartoes-universo.folgada .cartao-nome,
+	#cartoes-galaxia.compacta .cartao-nome,
+	.cartao-planeta .cartao-nome {
+		display: -webkit-box;			/* Caixa que conta linhas */
+		-webkit-box-orient: vertical;	/* Linhas empilhadas */
+		-webkit-line-clamp: 2;			/* Até duas linhas; o que passar termina com "…" */
+		white-space: normal;			/* Pode quebrar */
+		overflow-wrap: anywhere;		/* Palavras enormes também quebram */
+	}
 }
 
 /* Fade de entrada do cartão (só a opacidade: o "transform" é usado para posicionar) */
@@ -590,12 +853,5 @@ body.sem-animacoes .reta {
 	.reta,
 	.cartao {
 		transition: none;				/* Troca instantânea, sem animação */
-	}
-}
-
-/* Plano B: se o navegador não suportar o desfoque, o vidro fica mais escuro para continuar legível */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.vidro {
-		background: rgb(20 15 50 / 0.7);	/* Fundo escuro e translúcido */
 	}
 }

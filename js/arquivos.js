@@ -151,6 +151,11 @@ async function listarIdsDosConteudos() {
 	return ids || [];													// Lista (vazia se não houver nada)
 }
 
+// Função que diz se o conteúdo de um arquivo ainda é preciso: ele tem ficha ou foi apagado há pouco e ainda dá para desfazer (funções do dados.js)
+function conteudoEmUso(id) {
+	return carregar().arquivos.some(function (a) { return a.id === id; }) || id in lerArquivosEmEspera();	// Tem ficha ou está em espera
+}
+
 // Função que apaga o conteúdo que ficou sem ficha (de um planeta, pasta ou arquivo apagado), depois da espera de segurança; nunca lança erro
 async function fazerFaxinaDosArquivos() {
 	// O armazenamento pode estar indisponível: aí não há o que limpar
@@ -162,6 +167,7 @@ async function fazerFaxinaDosArquivos() {
 			if (comFicha.has(id)) continue;								// Tem ficha: fica
 			const registro = await usarGaveta("readonly", function (gaveta) { return gaveta.get(id); });	// Registro sem ficha
 			if (registro && agora - (registro.guardadoEm || 0) < ARQ_ESPERA_DA_FAXINA) continue;	// Recente: pode ser um arquivo sendo anexado agora
+			if (conteudoEmUso(id)) continue;							// O aviso "Desfazer" ainda está à mostra (ou a ficha acabou de voltar): fica
 			await apagarConteudo(id);									// Apaga
 		}
 	} catch (erro) {

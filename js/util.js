@@ -86,8 +86,8 @@ function criarRuido(semente) {
 }
 
 // Função que prepara um canvas com nitidez para telas de alta densidade e devolve o "pincel" (contexto 2D)
-function prepararCanvas(canvas, largura, altura) {
-	const densidade = Math.min(window.devicePixelRatio || 1, 2);	// Pixels reais por pixel da página (limitado a 2 para não pesar)
+// "densidade" é quantos pixels reais vale cada pixel da página; sem ela, usa a da tela (limitada a 2 para não pesar)
+function prepararCanvas(canvas, largura, altura, densidade = Math.min(window.devicePixelRatio || 1, 2)) {
 	canvas.width = Math.round(largura * densidade);					// Largura real do canvas, em pixels
 	canvas.height = Math.round(altura * densidade);					// Altura real do canvas, em pixels
 	const pincel = canvas.getContext("2d");							// Pincel para desenhar no canvas

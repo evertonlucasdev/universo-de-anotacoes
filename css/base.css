@@ -1,0 +1,611 @@
+/* Base visual do app: cores com função, medidas e as peças comuns às telas (barra do topo, botões de ícone, menu, chave liga/desliga, janelinhas e campos); escrito a partir do celular, com ajustes para telas maiores no fim */
+
+/* ---------- Cores e medidas ---------- */
+/* Cada cor tem uma função só; os contrastes foram calculados sobre a superfície (#11141f) */
+:root {
+	color-scheme: dark;					/* Controles do navegador (barras de rolagem, campos) no tema escuro */
+	--fundo: #05060f;					/* Céu: só atrás de tudo */
+	--superficie: #11141f;				/* Superfície sólida: barra, listas, painéis */
+	--superficie-alta: #191d2c;			/* Menu, janelinhas e item pressionado */
+	--linha: rgb(255 255 255 / 0.12);	/* Divisores e bordas discretas */
+	--borda-campo: rgb(255 255 255 / 0.38);	/* Borda de campos e da chave (cerca de 3,6:1, acima do mínimo de 3:1 para componentes) */
+	--texto: #f2f3f7;					/* Texto principal (cerca de 16:1) */
+	--texto-2: #a9adbd;					/* Texto auxiliar: contagens, datas, rótulos (cerca de 8:1) */
+	--acento: #9cc2ff;					/* A única cor de ação: botão principal, foco, item atual (cerca de 8,9:1) */
+	--sobre-acento: #0b1020;			/* Texto escrito sobre o acento */
+	--perigo: #ff8a7a;					/* Apagar: só em texto e contorno (cerca de 8:1) */
+	--aviso: #ffd28a;					/* Avisos: não salvou, limite atingido */
+	--altura-barra: calc(92px + env(safe-area-inset-top));	/* Altura da barra do topo na tela estreitíssima (duas linhas), somando a área da barra de status no iPhone (fora dele, o env() vale 0) */
+	--margem: 16px;						/* Margem lateral das telas no celular */
+	--alvo: 48px;						/* Tamanho dos alvos de toque (nunca menos de 44px) */
+}
+
+/* A partir de 280px, a barra tem uma linha só */
+@media (min-width: 280px) {
+	:root {
+		--altura-barra: calc(56px + env(safe-area-inset-top));	/* Altura da barra de uma linha */
+	}
+}
+
+/* ---------- Barra do topo ---------- */
+/* Barra fixa no alto (uma linha; duas na tela estreitíssima, como um celular com o zoom em 200%, para o nome não virar só "7…"): botão de subir um nível, nome do lugar (e do nível de cima) e o menu de opções; o conteúdo da página começa embaixo dela, então ela nunca cobre nada */
+.barra-app {
+	position: fixed;					/* Presa no alto da janela, mesmo quando a página rola de lado */
+	top: 0;								/* Encostada no topo... */
+	left: 0;							/* ...de uma borda... */
+	right: 0;							/* ...à outra */
+	z-index: 3;							/* Acima do mapa, dos textos e da poeira do zoom */
+	display: flex;						/* Botões e títulos lado a lado */
+	flex-wrap: wrap;					/* Na tela estreitíssima, os títulos passam para a segunda linha */
+	align-items: center;				/* Tudo centralizado na altura */
+	align-content: center;				/* As duas linhas juntas, no meio da barra */
+	justify-content: flex-end;			/* Botões à direita (o de voltar vai para a esquerda, logo abaixo) */
+	gap: 0 4px;							/* Espaço entre os botões e o título (nenhum entre as linhas) */
+	box-sizing: border-box;				/* O espaço interno entra na altura */
+	height: var(--altura-barra);		/* Altura fixa: as telas não mudam de tamanho ao trocar de nível */
+	padding: env(safe-area-inset-top) calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));	/* Fora da barra de status e do recorte da câmera */
+	background: var(--superficie);		/* Superfície sólida (sem vidro nem gradiente) */
+	border-bottom: 1px solid var(--linha);	/* Fio que separa a barra do conteúdo */
+	color: var(--texto);				/* Texto principal */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Bloco dos títulos: ocupa o espaço que sobra e deixa os nomes longos terminarem em "…" */
+.barra-titulos {
+	order: 1;							/* Depois dos botões: a segunda linha */
+	flex: 1 0 100%;						/* A largura toda */
+	box-sizing: border-box;				/* O espaço dos lados entra na largura */
+	min-width: 0;						/* Deixa o texto encolher (sem isso, nomes longos empurrariam o menu para fora) */
+	padding: 0 12px;					/* 4px da barra + 12px = a margem de 16px das telas */
+}
+
+/* O botão de voltar (o primeiro da barra) fica na borda esquerda */
+.barra-app > .botao-icone:first-child {
+	margin-right: auto;					/* Empurra os outros botões para a direita */
+}
+
+/* A partir de 280px: títulos entre os botões, na mesma linha */
+@media (min-width: 280px) {
+	.barra-app {
+		flex-wrap: nowrap;				/* Uma linha só */
+	}
+	.barra-titulos {
+		order: 0;						/* De volta ao lugar dele: depois do botão de voltar */
+		flex: 1;						/* Ocupa a largura que sobra */
+		padding: 0;						/* O botão de voltar já afasta o título da borda */
+	}
+}
+
+/* Sem o botão de voltar (no Universo), o título se afasta da borda como o resto do conteúdo */
+.botao-icone[hidden] + .barra-titulos {
+	padding-left: 12px;					/* 4px da barra + 12px = a margem de 16px das telas */
+}
+
+/* Nome do lugar: uma linha só */
+.barra-titulo {
+	margin: 0;							/* Sem a margem padrão do título */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+	font-size: 18px;					/* Tamanho do título da barra */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+}
+
+/* Nome do nível de cima, embaixo do título (na tela do sistema, o nome da galáxia) */
+.barra-subtitulo {
+	margin: 0;							/* Sem margem extra */
+	overflow: hidden;					/* O que passa é escondido... */
+	text-overflow: ellipsis;			/* ...e termina com "…" */
+	white-space: nowrap;				/* Uma linha só */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 18px;					/* Altura da linha (título + subtítulo cabem nos 56px da barra) */
+	color: var(--texto-2);				/* Mais discreto que o título */
+}
+
+/* ---------- Botões de ícone ---------- */
+/* Botão quadrado de 48px com um ícone no meio (voltar, menu); o nome acessível vem do aria-label */
+.botao-icone {
+	display: inline-flex;				/* Centraliza o ícone */
+	flex: none;							/* Nunca encolhe */
+	align-items: center;				/* Ícone no meio, na altura... */
+	justify-content: center;			/* ...e na largura */
+	width: var(--alvo);					/* Alvo de toque de 48px */
+	height: var(--alvo);				/* Alvo de toque de 48px */
+	padding: 0;							/* Sem espaço interno (o ícone já está centralizado) */
+	border: 0;							/* Sem borda */
+	border-radius: 12px;				/* Cantos arredondados (aparecem ao tocar e no foco) */
+	background: transparent;			/* Sem fundo em repouso */
+	color: var(--texto);				/* Ícone na cor do texto */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android (o estado pressionado vem abaixo) */
+}
+
+/* Botão de ícone pressionado */
+.botao-icone:active {
+	background: var(--superficie-alta);	/* Fundo um pouco mais claro enquanto o dedo está nele */
+}
+
+/* Ícones de traço: a cor vem do texto do botão */
+.icone {
+	width: 24px;						/* Tamanho do ícone */
+	height: 24px;						/* Tamanho do ícone */
+	fill: none;							/* Sem preenchimento */
+	stroke: currentColor;				/* Traço da cor do texto */
+	stroke-width: 2;					/* Traço firme, legível no celular */
+	stroke-linecap: round;				/* Pontas arredondadas */
+	stroke-linejoin: round;				/* Cantos arredondados */
+}
+
+/* Ícone de três pontos: círculos cheios */
+.icone-cheio {
+	fill: currentColor;					/* Preenchido com a cor do texto */
+	stroke: none;						/* Sem traço */
+}
+
+/* ---------- Botões de texto ---------- */
+/* Botão principal (a ação mais importante do lugar) e secundário (as outras): 48px de altura, texto de 16px */
+.botao-principal,
+.botao-secundario {
+	display: inline-flex;				/* Texto centralizado... */
+	align-items: center;				/* ...na altura... */
+	justify-content: center;			/* ...e na largura */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	padding: 10px 20px;					/* Espaço interno */
+	border-radius: 12px;				/* Cantos arredondados */
+	font: inherit;						/* Mesma fonte da página (o <button> usa outra por padrão) */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	text-align: center;					/* Texto centralizado se quebrar em duas linhas */
+	text-decoration: none;				/* Links com cara de botão: sem sublinhado */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android (o estado pressionado vem abaixo) */
+}
+
+/* Principal: preenchido com a cor de ação, texto escuro */
+.botao-principal {
+	border: 2px solid var(--acento);	/* Borda da mesma cor (mantém o tamanho igual ao do secundário) */
+	background: var(--acento);			/* Cor de ação */
+	color: var(--sobre-acento);			/* Texto escuro sobre o acento */
+}
+
+/* Secundário: só o contorno, texto claro */
+.botao-secundario {
+	border: 2px solid var(--borda-campo);	/* Contorno visível (3:1 ou mais) */
+	background: transparent;			/* Sem fundo */
+	color: var(--texto);				/* Texto principal */
+}
+
+/* Pressionados */
+.botao-principal:active {
+	filter: brightness(0.88);			/* Um pouco mais escuro enquanto o dedo está nele */
+}
+.botao-secundario:active {
+	background: var(--superficie-alta);	/* Fundo um pouco mais claro enquanto o dedo está nele */
+}
+
+/* Perigo (apagar): texto e contorno vermelhos, sem fundo; fica longe da ação principal */
+.botao-perigo {
+	display: inline-flex;				/* Texto centralizado... */
+	align-items: center;				/* ...na altura... */
+	justify-content: center;			/* ...e na largura */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	padding: 10px 20px;					/* Espaço interno */
+	border: 2px solid var(--perigo);	/* Contorno vermelho */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: transparent;			/* Sem fundo */
+	color: var(--perigo);				/* Texto vermelho (cerca de 7:1 sobre a janelinha) */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	text-align: center;					/* Centralizado se quebrar em duas linhas */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
+}
+.botao-perigo:active {
+	background: rgb(255 138 122 / 0.12);	/* Um leve vermelho enquanto o dedo está nele */
+}
+
+/* Desativados: apagados e sem a mãozinha */
+.botao-principal:disabled,
+.botao-secundario:disabled,
+.botao-perigo:disabled {
+	opacity: 0.4;						/* Apagado */
+	cursor: default;					/* Sem a mãozinha */
+}
+
+/* ---------- Foco do teclado ---------- */
+/* Contorno de 2px na cor de ação, afastado 2px, em tudo o que é focável na barra e no menu */
+.barra-app :focus-visible,
+.menu :focus-visible,
+.janela :focus-visible,
+.desfazer :focus-visible,
+.botao-principal:focus-visible,
+.botao-secundario:focus-visible,
+.botao-perigo:focus-visible {
+	outline: 2px solid var(--acento);	/* Contorno na cor de ação */
+	outline-offset: 2px;				/* Afastado do botão */
+}
+
+/* No menu o contorno fica por dentro do item (por fora, ele seria cortado pela borda do menu) */
+.menu .menu-item:focus-visible {
+	outline-offset: -2px;				/* Contorno por dentro */
+}
+
+/* ---------- Menu de opções (⋯) ---------- */
+/* Menu: uma janelinha encostada embaixo do botão ⋯, no canto direito; o navegador cuida do foco e do Esc */
+.menu {
+	position: fixed;					/* Presa na janela */
+	inset: auto;						/* Esquece a posição centralizada padrão da janelinha... */
+	top: calc(var(--altura-barra) - 4px);	/* ...e fica logo embaixo da barra */
+	right: calc(8px + env(safe-area-inset-right));	/* Encostada no canto direito, perto do botão ⋯ */
+	box-sizing: border-box;				/* A borda entra na largura */
+	width: min(288px, calc(100vw - 16px));	/* Largura confortável, sem passar da tela estreita */
+	max-width: none;					/* Sem o limite padrão da janelinha (com a fonte ampliada, ele a deixaria mais estreita que o conteúdo) */
+	max-height: calc(100vh - var(--altura-barra) - 16px);	/* Nunca passa da altura da janela (rola por dentro se precisar) */
+	margin: 0;							/* Sem a margem automática da janelinha */
+	padding: 0;							/* Sem espaço interno: quem tem é o conteúdo (assim um toque fora do conteúdo é sempre no fundo) */
+	overflow-y: auto;					/* Rola por dentro se a janela for muito baixa */
+	border: 1px solid var(--linha);		/* Borda discreta */
+	border-radius: 16px;				/* Cantos arredondados */
+	background: var(--superficie-alta);	/* Superfície elevada, sólida */
+	color: var(--texto);				/* Texto principal */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Fundo atrás do menu: escurece um pouco a tela, para mostrar que o resto está pausado até o menu fechar. Ele e a borda separam o menu do conteúdo; não há sombra desfocada, porque no fundo escuro ela quase não aparecia e desenhá-la atrasava a primeira abertura */
+.menu::backdrop {
+	background: rgb(0 0 0 / 0.35);		/* Camada escura translúcida */
+}
+
+/* Conteúdo do menu: a lista de itens, com um respiro em cima e embaixo e um espaço entre um item e outro */
+.menu-conteudo {
+	display: grid;						/* Itens um embaixo do outro */
+	grid-template-columns: minmax(0, 1fr);	/* Cada item tem a largura do menu, nunca mais (textos longos quebram em vez de passar da borda) */
+	gap: 4px;							/* Espaço entre os alvos de toque */
+	padding: 8px 0;						/* Respiro em cima e embaixo */
+}
+
+/* Divisor entre grupos de itens */
+.menu-divisor {
+	height: 1px;						/* Um fio */
+	margin: 4px 0;						/* Espaço em volta (somado ao espaço entre os itens) */
+	background: var(--linha);			/* Cor do fio */
+}
+
+/* Item do menu (link ou botão): linha inteira de 48px, texto à esquerda */
+.menu-item {
+	display: flex;						/* Rótulo, estado e chave lado a lado */
+	align-items: center;				/* Tudo no meio da altura */
+	gap: 12px;							/* Espaço entre o rótulo, o estado e a chave */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	width: 100%;						/* Linha inteira */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	padding: 4px 16px;					/* Espaço dos lados (e um pouco em cima e embaixo, para quando o texto quebra em duas linhas) */
+	border: 0;							/* Sem borda */
+	background: transparent;			/* Sem fundo em repouso */
+	color: var(--texto);				/* Texto principal */
+	font: inherit;						/* Mesma fonte do menu (o <button> usa outra por padrão) */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	text-align: left;					/* Texto à esquerda */
+	text-decoration: none;				/* Links sem sublinhado */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
+}
+
+/* Item pressionado */
+.menu-item:active {
+	background: rgb(255 255 255 / 0.06);	/* Um pouco mais claro enquanto o dedo está nele */
+}
+
+/* Item que apaga: texto vermelho */
+.menu-perigo {
+	color: var(--perigo);				/* Vermelho de perigo */
+}
+
+/* Rótulo do item: ocupa o espaço que sobra */
+.menu-rotulo {
+	flex: 1;							/* Empurra a chave para a direita */
+	min-width: 0;						/* Deixa o texto encolher */
+}
+
+/* Estado escrito embaixo do rótulo ("Ligadas" ou "Desligadas"), como nos ajustes do Android */
+.menu-estado {
+	display: block;						/* Linha própria, embaixo do rótulo */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--texto-2);				/* Mais discreto que o rótulo */
+}
+
+/* ---------- Janelinhas (criar, renomear, apagar) ---------- */
+/* Janelinha: superfície elevada e sólida, centralizada; a altura nunca passa da parte visível da tela (com o teclado aberto, o JS mede essa parte em --altura-visivel) */
+.janela {
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	width: calc(100vw - 16px);			/* Na tela estreitíssima (ou com a fonte muito ampliada), quase toda a largura: 8px de cada lado */
+	max-width: none;					/* Sem o limite padrão da janelinha */
+	max-height: calc(var(--altura-visivel, 100vh) - 32px);	/* Nunca passa da parte visível da tela (rola por dentro se precisar) */
+	padding: 0;							/* Sem espaço interno: quem tem é o conteúdo (assim um toque fora do conteúdo é sempre no fundo) */
+	overflow-y: auto;					/* Rola por dentro se não couber */
+	overscroll-behavior: contain;		/* A rolagem não passa para a página */
+	border: 1px solid var(--linha);		/* Borda discreta */
+	border-radius: 16px;				/* Cantos arredondados */
+	background: var(--superficie-alta);	/* Superfície elevada, sólida */
+	color: var(--texto);				/* Texto principal */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Janelinha com campo de texto: no celular ela fica no alto, para o teclado (que sobe de baixo) não cobrir o campo nem os botões */
+.janela-com-campo {
+	margin-top: calc(16px + env(safe-area-inset-top));	/* Perto do topo (fora da barra de status do iPhone) */
+}
+
+/* Fundo atrás da janelinha: escurece a página, que fica pausada até a janelinha fechar */
+.janela::backdrop {
+	background: rgb(0 0 0 / 0.5);		/* Camada escura translúcida */
+}
+
+/* Conteúdo da janelinha: espaço interno (menor na tela estreitíssima, para sobrar lugar para o texto) */
+.janela-conteudo {
+	padding: 16px;						/* Espaço em volta */
+}
+
+/* A partir de 280px: largura confortável, com 16px de cada lado, e mais espaço interno */
+@media (min-width: 280px) {
+	.janela {
+		width: min(400px, calc(100vw - 32px));	/* Até 400px */
+	}
+	.janela-conteudo {
+		padding: 24px;					/* Espaço em volta */
+	}
+}
+
+/* Título da janelinha (a pergunta ou o que ela faz) */
+.janela-titulo {
+	margin: 0 0 16px;					/* Espaço embaixo */
+	font-size: 18px;					/* Tamanho do título da barra */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+}
+
+/* Explicação da janelinha */
+.janela-texto {
+	margin: 0 0 24px;					/* Espaço até os botões */
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	color: var(--texto-2);				/* Mais discreta que o título */
+	overflow-wrap: anywhere;			/* Nomes enormes também quebram */
+}
+
+/* Nome do item dentro da explicação: em destaque */
+.janela-nome-do-item {
+	font-weight: 600;					/* Seminegrito */
+	color: var(--texto);				/* Texto principal */
+}
+
+/* Botões da janelinha: à direita, com espaço entre eles; em telas estreitas (ou com a fonte grande) quebram de linha */
+.janela-botoes {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebram de linha se não couberem */
+	justify-content: flex-end;			/* Na direita */
+	gap: 8px;							/* Espaço entre os alvos */
+	margin-top: 24px;					/* Espaço acima dos botões */
+}
+
+/* ---------- Aviso "Desfazer" ---------- */
+/* Faixa do aviso: solta, fica presa ao pé da janela (os lados dela deixam o toque passar); dentro do painel ou da barra lateral das pastas, é a última linha deles */
+.desfazer-solto {
+	position: fixed;					/* Presa na janela... */
+	right: 0;							/* ...de uma borda... */
+	bottom: 0;							/* ...à outra... */
+	left: 0;							/* ...no pé dela */
+	z-index: 3;							/* Acima do conteúdo e do mapa; as janelinhas abrem por cima */
+	pointer-events: none;				/* Fora do aviso, os toques passam */
+}
+.desfazer-lugar {
+	flex: none;							/* No painel e na barra lateral, nunca encolhe */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Frase para os leitores de tela: existe na página, mas não aparece */
+.desfazer-fala {
+	position: fixed;					/* Fora do fluxo... */
+	width: 1px;							/* ...num quadradinho de 1px... */
+	height: 1px;						/* ...idem... */
+	margin: 0;							/* ...sem margem... */
+	overflow: hidden;					/* ...que esconde o texto */
+	clip-path: inset(50%);				/* Invisível na tela */
+}
+
+/* O aviso: superfície elevada e sólida, com o texto e os dois botões na mesma linha; se não couberem (fonte muito ampliada), os botões descem */
+.desfazer {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebram de linha se não couberem */
+	align-items: center;				/* No meio da altura */
+	justify-content: flex-end;			/* Os botões ficam na direita quando descem */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	max-width: 480px;					/* Largura confortável nas telas maiores */
+	margin: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));	/* Afastado das bordas, do recorte da câmera e da barrinha do iPhone */
+	padding: 4px 4px 4px 12px;			/* Espaço interno (os botões já têm o próprio; com 12px os dois cabem na mesma linha até em 180px de largura) */
+	border: 1px solid var(--borda-campo);	/* Contorno visível (3:1 ou mais) */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: var(--superficie-alta);	/* Superfície elevada, sólida */
+	color: var(--texto);				/* Texto principal */
+	pointer-events: auto;				/* O aviso recebe toques */
+}
+.desfazer-texto {
+	flex: 1 1 120px;					/* Ocupa o espaço que sobra (com menos de 120px, os botões descem) */
+	min-width: 0;						/* Deixa quebrar em mais linhas */
+	margin: 0;							/* Sem a margem padrão do parágrafo */
+	padding: 8px 0;						/* Respiro quando há mais de uma linha */
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	overflow-wrap: anywhere;			/* Com a fonte muito ampliada, quebra em vez de vazar */
+}
+
+/* "Desfazer": só texto, na cor de ação; o alvo tem 48px de altura */
+.desfazer-botao {
+	flex: none;							/* Nunca encolhe */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	margin-right: 8px;					/* Espaço até o "×" */
+	padding: 0 12px;					/* Espaço dos lados */
+	border: 0;							/* Sem borda */
+	border-radius: 12px;				/* Cantos do contorno do foco */
+	background: transparent;			/* Sem fundo */
+	color: var(--acento);				/* Cor de ação */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
+}
+.desfazer-botao:active,
+.desfazer .botao-icone:active {
+	background: rgb(255 255 255 / 0.12);	/* Um pouco mais claro enquanto o dedo está nele (o aviso já é da cor do estado pressionado padrão) */
+}
+
+/* ---------- Campos de texto ---------- */
+/* Rótulo do campo: sempre visível, em cima do campo */
+.campo-rotulo {
+	display: block;						/* Linha própria */
+	margin-bottom: 8px;					/* Espaço até o campo */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	color: var(--texto-2);				/* Discreto */
+}
+
+/* Campo: 48px de altura e texto de 16px (menos que isso, o celular dá zoom sozinho ao tocar) */
+.campo {
+	display: block;						/* Linha inteira */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	width: 100%;						/* Largura toda */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	margin: 0;							/* Sem margem padrão */
+	padding: 11px 12px;					/* Espaço interno (11 + 24 + 11 + bordas = 48px) */
+	border: 1px solid var(--borda-campo);	/* Borda visível (3:1 ou mais) */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: var(--superficie);		/* Um pouco mais escuro que a janelinha */
+	color: var(--texto);				/* Texto principal */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 16px;					/* Texto de 16px */
+	line-height: 24px;					/* Altura da linha */
+}
+
+/* Campo com o foco: borda de 2px na cor de ação (no lugar do contorno, que ficaria duplicado) */
+.campo:focus {
+	outline: none;						/* Sem o contorno padrão... */
+	border-color: var(--acento);		/* ...a borda fica na cor de ação */
+	box-shadow: 0 0 0 1px var(--acento);	/* E mais grossa (2px no total), sem mudar o tamanho do campo */
+}
+
+/* Campo com problema: borda âmbar (a mensagem fica logo abaixo) */
+.campo[aria-invalid="true"] {
+	border-color: var(--aviso);			/* Âmbar */
+	box-shadow: 0 0 0 1px var(--aviso);	/* 2px no total */
+}
+
+/* Mensagem de problema, logo abaixo do campo */
+.campo-erro {
+	margin: 8px 0 0;					/* Espaço acima */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--aviso);				/* Âmbar */
+}
+
+/* Exemplo do que escrever, logo abaixo do campo */
+.campo-dica {
+	margin: 8px 0 0;					/* Espaço acima */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--texto-2);				/* Discreto */
+}
+
+/* ---------- Chave liga/desliga ---------- */
+/* Trilho da chave: desligada, só o contorno */
+.chave {
+	position: relative;					/* Referência para a bolinha */
+	flex: none;							/* Nunca encolhe */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	width: 40px;						/* Largura do trilho */
+	height: 24px;						/* Altura do trilho */
+	border: 2px solid var(--borda-campo);	/* Contorno visível (3:1 ou mais) */
+	border-radius: 12px;				/* Trilho arredondado */
+}
+
+/* Bolinha da chave: à esquerda quando desligada */
+.chave::after {
+	content: "";						/* Elemento vazio */
+	position: absolute;					/* Solto dentro do trilho */
+	top: 2px;							/* Afastada da borda de cima */
+	left: 2px;							/* Encostada na esquerda (desligada) */
+	width: 16px;						/* Tamanho da bolinha */
+	height: 16px;						/* Tamanho da bolinha */
+	border-radius: 50%;					/* Redonda */
+	background: var(--texto-2);			/* Cor discreta quando desligada */
+	transition: transform 0.15s ease;	/* Desliza suavemente */
+}
+
+/* Chave ligada: trilho na cor de ação e bolinha à direita */
+[aria-checked="true"] > .chave {
+	border-color: var(--acento);		/* Contorno na cor de ação */
+	background: var(--acento);			/* Trilho preenchido */
+}
+[aria-checked="true"] > .chave::after {
+	background: var(--sobre-acento);	/* Bolinha escura sobre o acento */
+	transform: translateX(16px);		/* Vai para a direita */
+}
+
+/* Chave que não pode mudar agora (o aparelho pede menos movimento): só o trilho fica apagado; o texto continua legível e diz o motivo */
+[aria-disabled="true"] > .chave {
+	opacity: 0.4;						/* Trilho apagado */
+}
+
+/* ---------- Mouse ---------- */
+/* Só onde há mouse: um leve destaque ao passar por cima (nada depende disso) */
+@media (hover: hover) {
+	.botao-icone:hover,
+	.desfazer-botao:hover,
+	.menu-item:hover {
+		background: rgb(255 255 255 / 0.06);	/* Fundo um pouco mais claro */
+	}
+}
+
+/* ---------- Telas maiores ---------- */
+/* A partir de 600px: margens maiores, como o resto do conteúdo */
+@media (min-width: 600px) {
+	.desfazer-solto .desfazer {
+		margin-right: auto;				/* No meio da largura */
+		margin-left: auto;				/* No meio da largura */
+	}
+	:root {
+		--margem: 24px;					/* Margem lateral maior */
+	}
+	.barra-app {
+		padding-left: calc(12px + env(safe-area-inset-left));	/* Botões mais afastados da borda */
+		padding-right: calc(12px + env(safe-area-inset-right));	/* Botões mais afastados da borda */
+	}
+	.botao-icone[hidden] + .barra-titulos {
+		padding-left: 12px;				/* 12px da barra + 12px = a margem de 24px */
+	}
+}
+
+/* Telas largas e altas (tablet, computador): a janelinha com campo também fica no meio, como as outras (o teclado de tela, se houver, não chega até ela) */
+@media (min-width: 600px) and (min-height: 600px) {
+	.janela-com-campo {
+		margin-top: auto;				/* Volta à margem automática: centralizada */
+	}
+}
+
+/* ---------- Movimento ---------- */
+/* Quem pediu menos movimento vê a chave mudar de uma vez */
+@media (prefers-reduced-motion: reduce) {
+	.chave::after {
+		transition: none;				/* Sem deslizar */
+	}
+}

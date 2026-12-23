@@ -8,6 +8,7 @@ let temporizadorCadastro = null;										// Relógio que espera a janela parar 
 /* ---------- Desenho ---------- */
 // Função que desenha o céu do Cadastro no tamanho atual da janela
 function desenharFundoCadastro() {
+	if (getComputedStyle(canvasFundoCadastro).display === "none") return;	// Céu escondido pelo CSS (a anotação no celular, toda em superfície sólida): não gasta tempo desenhando; se a janela alargar, o "resize" abaixo desenha
 	desenharEstrelas(canvasFundoCadastro, SEMENTE_CADASTRO);			// Nuvens e estrelas (função do ceu.js)
 }
 desenharFundoCadastro();												// Desenha assim que a página abre

@@ -98,7 +98,7 @@ function prepararGiroDaGalaxiaGrande(galaxia) {
 		sistemas.push({ grupo: grupo, x: Number(partes[1]), y: Number(partes[2]), id: link ? link.getAttribute("data-sistema-id") : null, xAtual: undefined, yAtual: undefined });	// Guarda o grupo, o ponto original, o id e (depois) o ponto de agora, que os cartões fixos leem
 	});
 	galaxiaGrandeDoGiro = { registro: registroDoGiro(galaxia.id), p: p, geo: geo, sistemas: sistemas };	// Guarda tudo
-	canvasGalaxia.style.transformOrigin = `${(geo.cx / LARGURA_MAPA * 100).toFixed(3)}% ${(geo.cy / ALTURA_MAPA * 100).toFixed(3)}%`;	// O canvas gira em volta do centro da galáxia (o canvas cobre o mapa todo)
+	canvasGalaxia.style.transformOrigin = `${(geo.cx / formatoDoMapa.largura * 100).toFixed(3)}% ${(geo.cy / formatoDoMapa.altura * 100).toFixed(3)}%`;	// O canvas gira em volta do centro da galáxia (o canvas cobre o mapa todo)
 	sistemaEmFocoNoGiro = false;										// Recomeça sem nenhum sistema em foco
 	aplicarGiroDaGalaxiaGrande();										// Mostra o ângulo atual
 }

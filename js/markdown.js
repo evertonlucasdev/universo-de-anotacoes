@@ -626,7 +626,10 @@ function mdMontarBlocos(blocos, pai) {
 					caixa.type = "checkbox";							// Tipo da caixinha
 					caixa.checked = item.tarefa;						// Marcada se a tarefa está feita
 					caixa.setAttribute("aria-label", mdTextoPuro(nos).slice(0, 100) || "Tarefa");	// Nome da caixinha para os leitores de tela
-					li.appendChild(caixa);								// Coloca a caixinha
+					const alvo = document.createElement("label");		// Área de toque em volta da caixinha (tocar nela é tocar na caixinha; o CSS dá o tamanho)
+					alvo.className = "tarefa-alvo";						// Classe para o CSS
+					alvo.appendChild(caixa);							// Coloca a caixinha na área de toque
+					li.appendChild(alvo);								// Coloca a área no item
 					destino = document.createElement("span");			// Texto da tarefa (o CSS risca só ele)
 					destino.className = "tarefa-texto";					// Classe do texto da tarefa
 					li.appendChild(destino);							// Coloca o texto da tarefa

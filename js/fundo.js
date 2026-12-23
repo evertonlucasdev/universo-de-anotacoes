@@ -7,7 +7,7 @@ const canvasFundoSistema = document.querySelector("#fundo-sistema");	// <canvas>
 
 /* ---------- Desenho do fundo ---------- */
 // Guardam o que já está desenhado, para não refazer o trabalho à toa (a galáxia grande leva uns 250 ms para ser desenhada)
-let idDaGalaxiaGrande = null;	// Id da galáxia cujo disco grande já está desenhado no canvas
+let chaveDaGalaxiaGrande = "";	// Galáxia e formato do mapa (em pé ou deitado) do disco grande que já está desenhado no canvas
 let chaveDasEstrelas = "";		// Galáxia e tamanho de janela das estrelas da galáxia que já estão desenhadas
 let chaveDoFundoSistema = "";	// Sistema e tamanho de janela das estrelas do sistema que já estão desenhadas
 
@@ -19,11 +19,12 @@ function renderizarFundo(galaxia) {	// Desenha o fundo todo
 		desenharEstrelas(canvasEstrelas, numeroDoId(galaxia.id));		// Estrelas de fundo (com a semente da galáxia, para ficarem sempre iguais)
 		chaveDasEstrelas = chave;										// Anota o que foi desenhado
 	}
-	// Se o disco grande é de outra galáxia, desenha o disco desta
-	if (galaxia.id !== idDaGalaxiaGrande) {	// Se o disco desenhado não é desta galáxia
+	const chaveDoDisco = galaxia.id + "|" + formatoDoMapa.largura + "|" + densidadeDaGalaxiaGrande();	// Tudo o que, se mudar, obriga a redesenhar o disco
+	// Se o disco grande é de outra galáxia (ou do mapa em outro formato ou nitidez), desenha o disco desta
+	if (chaveDoDisco !== chaveDaGalaxiaGrande) {	// Se o disco desenhado não serve
 		const p = parametrosDaGalaxia(galaxia.id);						// "Jeito" da galáxia (o mesmo da miniatura do Universo)
 		desenharGalaxiaGrande(canvasGalaxia, p, geometriaDaGalaxia(p));	// Desenha a galáxia grande (função do galaxia-grande.js)
-		idDaGalaxiaGrande = galaxia.id;									// Anota de qual galáxia é o disco desenhado
+		chaveDaGalaxiaGrande = chaveDoDisco;							// Anota de qual galáxia é o disco desenhado
 	}
 }
 
@@ -37,8 +38,13 @@ function renderizarFundoDoSistema(sistema) {	// Desenha o fundo do sistema
 	}
 }
 
-// Quando a janela muda de tamanho, refaz só as estrelas (a galáxia grande tem tamanho fixo)
+// Quando a janela muda de tamanho, refaz só as estrelas (a galáxia grande tem tamanho fixo; se o celular girou, quem redesenha tudo é o navegacao.js)
 window.addEventListener("resize", function () {	// Quando a janela muda de tamanho
+	// Modo Lista: o mapa está escondido (no celular, a janela muda de tamanho toda vez que a barra de endereço some ao rolar a lista); ele é redesenhado quando aparecer
+	if (!mapaVisivel()) {	// mapaVisivel vem do lista.js
+		mapaAtrasado = true;	// Anota que o mapa ficou para trás (variável do lista.js)
+		return;
+	}
 	if (galaxiaMostrada) renderizarFundo(galaxiaMostrada);				// Se já há uma galáxia mostrada (variável do galaxia.js), redesenha o que mudou
 	if (sistemaMostrado) renderizarFundoDoSistema(sistemaMostrado);		// O mesmo para o sistema mostrado (variável do sistema.js)
 });

@@ -2,12 +2,13 @@
 
 /* ---------- Elementos e constantes ---------- */
 const camadaSistemas = document.querySelector("#camada-sistemas");	// <g> do SVG onde as miniaturas são desenhadas
-const avisoSistemas = document.querySelector("#aviso-sistemas");	// <p> que avisa quando faltam pontos para os sistemas
+const avisoSistemas = document.querySelector("#aviso-sistemas");	// <p> de aviso (galáxia sem sistemas ou sem ponto para algum)
 const CORES_ESTRELAS = ["#9fc8ff", "#fff1c1", "#ffb766", "#ff93b8", "#c3a6ff"];			// Estrelas: azul, amarela, laranja, rosa e violeta
 const CORES_PLANETAS = ["#d9c7a3", "#7fb0d9", "#c97d6a", "#9cc9a1", "#e3d27a", "#b3a1d6"];	// Planetas: areia, azul, ferrugem, verde, ocre e lilás
 const RAIOS_ORBITAS = [20, 31, 42];		// Raio horizontal de cada órbita (da mais próxima da estrela à mais distante)
 const ACHATAMENTO = 0.42;				// Quanto a órbita é achatada na vertical (1 seria um círculo)
 const MAX_PLANETAS = 12;											// Quantas vagas são desenhadas por sistema: só os planetas das vagas 1 a 12 aparecem (a contagem real continua certa)
+const ESCALA_MINIATURA_EM_PE = 1.7;									// O mesmo com a tela em pé (o mapa inteiro fica menor na tela, então a miniatura cresce um pouco)
 const ESCALA_MINIATURA = 1.3;										// Quanto a miniatura é ampliada na tela da galáxia: o desenho todo (estrela, órbitas e planetas) cresce por igual e o zoom até a tela do Sistema desconta isso (veja o navegacao.js), então a tela do Sistema não muda
 const RAIO_ESTRELA = 5.5;											// Raio da esfera da estrela na miniatura (antes da ampliação)
 const RAIO_DO_BRILHO = 28;											// Raio do halo colorido em volta da estrela
@@ -66,6 +67,18 @@ function quantidadeDeOrbitas(desenhados) {
 	let maior = 0;													// Órbita mais distante usada até agora (0 = a mais próxima)
 	desenhados.forEach(function (planeta) { maior = Math.max(maior, posicaoDaVaga(planeta.vaga).orbita); });	// Para cada planeta, guarda a órbita mais distante
 	return maior + 1;												// Quantidade de órbitas
+}
+
+/* ---------- Formato do mapa ---------- */
+// Função que devolve quanto a miniatura é ampliada no formato de agora do mapa (em pé ou deitado; formatoDoMapa vem do espiral.js)
+function escalaDaMiniatura() {
+	return formatoDoMapa.emPe ? ESCALA_MINIATURA_EM_PE : ESCALA_MINIATURA;	// Escala do formato de agora
+}
+
+// Função que devolve a inclinação com que as órbitas aparecem na tela (a miniatura e a tela do Sistema usam a mesma, para o zoom coincidir)
+// Com a tela em pé as órbitas também ficam em pé, com metade da inclinação sorteada: assim o sistema usa a altura da tela e nenhum planeta sai pelos lados
+function inclinacaoNaTela(inclinacao) {
+	return formatoDoMapa.emPe ? 90 + inclinacao / 2 : inclinacao;	// Em graus
 }
 
 /* ---------- Desenho de um sistema ---------- */
@@ -145,7 +158,7 @@ function criarPlanetaDaMiniatura(planeta, x, y, cor, tamanho, idLuz, idFaixas) {
 function criarSistemaSvg(sistema, planetas, ponto, galaxiaId, pinturas) {
 	const sorteio = criarSorteador(numeroDoId(sistema.id));				// Sorteador próprio deste sistema (o visual nunca muda entre recarregamentos)
 	const corEstrela = CORES_ESTRELAS[Math.floor(sorteio() * CORES_ESTRELAS.length)];	// Cor da estrela, escolhida pelo sorteio
-	const inclinacao = (sorteio() - 0.5) * 80;							// Inclinação das órbitas, entre -40 e +40 graus
+	const inclinacao = inclinacaoNaTela((sorteio() - 0.5) * 80);		// Inclinação das órbitas, entre -40 e +40 graus (com a tela em pé, em volta da vertical)
 	const partida = sorteio() * 2 * Math.PI;							// Ponto de partida do sistema: gira todas as vagas juntas (é o sorteio que antes definia o ângulo do 1º planeta)
 	const desenhados = planetasDesenhados(planetas);					// Só os planetas das vagas 1 a 12 aparecem na miniatura, na ordem das vagas
 	const quantidadeAneis = quantidadeDeOrbitas(desenhados);			// Número de órbitas: até a mais distante que algum planeta usa (de 1 a 3)
@@ -177,7 +190,7 @@ function criarSistemaSvg(sistema, planetas, ponto, galaxiaId, pinturas) {
 	grupo.appendChild(definicoes);										// Coloca as definições dentro do grupo
 
 	// Tudo o que se vê da miniatura fica num grupo ampliado (o zoom até a tela do Sistema desconta essa ampliação, ver navegacao.js)
-	const corpo = elementoSvg("g", { transform: `scale(${ESCALA_MINIATURA})` });	// Amplia o desenho a partir do centro do sistema
+	const corpo = elementoSvg("g", { transform: `scale(${escalaDaMiniatura()})` });	// Amplia o desenho a partir do centro do sistema
 	grupo.appendChild(corpo);											// Coloca o corpo no sistema
 
 	// Área invisível maior que a miniatura, para o mouse acertar o sistema com facilidade (limitada, para não cobrir o vizinho)
@@ -252,10 +265,17 @@ function renderizarSistemas(galaxia) {
 	pintarPlanetasEmFila(pinturas);										// Pinta as texturas das estrelas, uma por vez, sem travar a tela (função do planetas.js)
 	montarCartoesDaGalaxia();											// Cria um cartão fixo e uma reta para cada sistema desenhado (função do cartoes-galaxia.js)
 
+	// Galáxia sem sistemas: aviso com o botão que cria o primeiro
+	if (sistemas.length === 0) {
+		preencherAviso(avisoSistemas, "Esta galáxia ainda não tem sistemas.", [	// Frase e botão (função do lista.js)
+			{ texto: "Criar o primeiro sistema", acao: "novo-sistema", principal: true }	// Abre a janelinha do nome (edicao.js)
+		]);
+	}
+
 	const semPonto = sistemas.length - pontos.length;					// Quantos sistemas ficaram sem ponto
 	// Se faltou ponto, mostra o aviso
 	if (semPonto > 0) {
-		avisoSistemas.textContent = `${semPonto} sistema(s) sem posição nos braços da galáxia.`;	// Texto do aviso
+		avisoSistemas.textContent = textoSoNaLista(semPonto, "sistema", "sistemas");	// Texto do aviso (função do cartoes.js)
 		avisoSistemas.hidden = false;									// Deixa o aviso visível
 	}
 }

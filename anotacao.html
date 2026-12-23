@@ -3,16 +3,16 @@
 
 <head>
 	<meta charset="UTF-8">
-	<!-- viewport-fit=cover: o céu vai até as bordas da tela; o conteúdo se afasta do recorte da câmera e da barrinha de baixo pelo CSS (env(safe-area-inset-*)) -->
-	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<!-- viewport-fit=cover: o conteúdo se afasta do recorte da câmera e da barrinha de baixo pelo CSS (env(safe-area-inset-*)); interactive-widget=resizes-content: o teclado do celular encolhe a página em vez de cobri-la, então a barra do topo (com o Concluir) continua à vista enquanto se escreve -->
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 	<!-- O título da aba é trocado pelo JS para o nome da anotação (ou da nota aberta) -->
 	<title>Anotação — Universo de Anotações</title>
 	<!-- Ícone da aba do navegador -->
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
 	<!-- Instalação na Tela de Início: nome, ícones e cores do app instalado -->
 	<link rel="manifest" href="manifest.webmanifest">
-	<!-- Cor das barras do sistema e do navegador (a mesma do espaço) -->
-	<meta name="theme-color" content="#05060f">
+	<!-- Cor das barras do sistema e do navegador (a mesma da barra do topo) -->
+	<meta name="theme-color" content="#11141f">
 	<!-- iPhone e iPad: ícone (sem transparência) e nome curto na Tela de Início -->
 	<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 	<meta name="apple-mobile-web-app-title" content="Anotações">
@@ -20,157 +20,193 @@
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="black">
+	<!-- Base visual (cores, barra do topo, menu, janelinhas e campos) e, depois, os estilos próprios desta página -->
+	<link rel="stylesheet" href="css/base.css">
 	<link rel="stylesheet" href="css/anotacao.css">
-	<!-- Barra lateral com as pastas e notas do planeta (e o espaço que ela ocupa na página) -->
+	<!-- Pastas e notas: o painel que sobe de baixo (celular) e a barra lateral fixa (telas largas) -->
 	<link rel="stylesheet" href="css/arvore.css">
-	<!-- Arquivos anexados (imagens e PDFs): botão de anexar, imagens e cartões dentro da anotação e o visualizador -->
+	<!-- Arquivos anexados (imagens e PDFs): imagens e cartões dentro da anotação e o visualizador -->
 	<link rel="stylesheet" href="css/anexos.css">
 </head>
 
 <body>
-	<!-- Céu de fundo (o mesmo do Cadastro), cobrindo a janela inteira (desenhado pelo JS) -->
+	<!-- Céu de fundo, só nas margens das telas largas (desenhado pelo JS; no celular fica escondido e nem é desenhado) -->
 	<canvas id="fundo-cadastro" aria-hidden="true"></canvas>
 
-	<!-- Conteúdo principal da página: o caminho até a anotação, a barra lateral com as pastas e notas e a própria anotação -->
-	<main class="pagina">
-		<!-- Caminho: Universo > Galáxia > Sistema > Anotação (> Nota), cada parte (menos a última) é um link (preenchido pelo JS) -->
-		<nav id="caminho" class="caminho" aria-label="Caminho até esta anotação"></nav>
-
-		<!-- Área principal: a barra lateral à esquerda e o cartão da anotação (ou da nota) à direita; em telas estreitas, um embaixo do outro -->
-		<div id="area" class="area">
-			<!-- Barra lateral: a árvore de pastas e notas do planeta (escondida até o JS montar a árvore) -->
-			<aside id="barra-lateral" class="barra-lateral vidro" aria-label="Pastas e notas desta anotação" hidden>
-				<!-- Cabeçalho: o título e, só em telas estreitas, o botão que mostra ou esconde a árvore -->
-				<div class="barra-topo">
-					<h2 class="barra-titulo">Pastas e notas</h2>
-					<!-- Mostra ou esconde a árvore (o JS escreve o texto do botão) -->
-					<button id="alternar-barra" class="barra-alternar" type="button" aria-expanded="true" aria-controls="barra-corpo">Ocultar</button>
-				</div>
-				<!-- Parte que some e aparece: botões de criar, frase do destino e a árvore -->
-				<div id="barra-corpo" class="barra-corpo">
-					<!-- Botões de criar uma nota e uma pasta e de anexar arquivos (entram na pasta marcada na árvore) -->
-					<div class="barra-botoes">
-						<button id="nova-nota" class="botao-barra vidro" type="button">+ Nota</button>
-						<button id="nova-pasta" class="botao-barra vidro" type="button">+ Pasta</button>
-						<button id="novo-arquivo" class="botao-barra vidro" type="button" title="Anexa imagens ou PDFs nesta pasta">+ Arquivo</button>
-					</div>
-					<!-- Diz em que pasta entram as novas notas e pastas (preenchido pelo JS) -->
-					<p id="barra-destino" class="barra-destino"></p>
-					<!-- A árvore: a anotação principal no alto e, dentro dela, as pastas e as notas (desenhada pelo JS) -->
-					<ul id="arvore" class="arvore"></ul>
-				</div>
-			</aside>
-
-			<!-- Cartão de vidro com a anotação (ou a nota) aberta -->
-			<article id="anotacao" class="anotacao vidro" hidden>
-				<!-- Título da página: dentro dele fica o campo do nome (editável; cresce em altura conforme o nome) -->
-				<h1 class="titulo">
-					<textarea id="nome" class="campo campo-nome" rows="1" spellcheck="false" placeholder="Nome da anotação" aria-label="Nome da anotação"></textarea>
-				</h1>
-				<!-- Linha com as datas (à esquerda) e o aviso de salvamento (à direita) -->
-				<div class="linha-meta">
-					<!-- Datas de criação e de última edição (preenchidas pelo JS; somem se a anotação não tiver datas válidas) -->
-					<p id="datas" class="datas"></p>
-					<!-- Aviso de salvamento ("Salvando…", "Salvo"...); os leitores de tela leem quando muda -->
-					<p id="estado" class="estado" role="status" aria-live="polite"></p>
-				</div>
-				<!-- Ferramentas: o alternador Ler / Editar à esquerda e o botão de anexar à direita -->
-				<div class="ferramentas">
-					<!-- Alternador Ler / Editar: "Ler" mostra a anotação formatada (Markdown); "Editar" mostra o campo para escrever -->
-					<div class="modos" role="group" aria-label="Modo da anotação">
-						<!-- Mostra a anotação formatada -->
-						<button id="modo-ler" class="modo" type="button" aria-pressed="false">Ler</button>
-						<!-- Mostra o campo de texto para escrever -->
-						<button id="modo-editar" class="modo" type="button" aria-pressed="true">Editar</button>
-					</div>
-					<!-- Anexa imagens ou PDFs e põe a referência no texto, onde está o cursor (no celular, abre o menu com câmera, galeria e arquivos); também dá para colar ou arrastar -->
-					<button id="anexar" class="botao-anexar" type="button" title="Anexa imagens ou PDFs a esta anotação (também dá para colar uma imagem no texto ou arrastar arquivos para cá)">
-						<svg class="icone-anexar" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M14.5 9.5l-5.3 5.3a3 3 0 0 1-4.3-4.3l6-6a2 2 0 0 1 2.9 2.9l-5.9 5.9a1 1 0 0 1-1.5-1.5l5.3-5.3"></path></svg>
-						Anexar
-					</button>
-				</div>
-				<!-- Seletor de arquivos do sistema (invisível: os botões "Anexar" e "+ Arquivo" o acionam) -->
-				<input id="escolher-arquivos" class="seletor-oculto" type="file" multiple tabindex="-1" aria-hidden="true">
-				<!-- Anotação formatada (Markdown), montada pelo JS; um clique no texto abre a edição -->
-				<div id="leitura" class="leitura" hidden></div>
-				<!-- Texto da anotação em Markdown (editável; cresce em altura conforme o texto e mantém as quebras de linha) -->
-				<textarea id="texto" class="campo campo-texto" placeholder="Escreva sua anotação aqui…" aria-label="Texto da anotação"></textarea>
-				<!-- Rodapé com os botões de voltar ao sistema (o destino é preenchido pelo JS) e de apagar o que está aberto (a anotação ou a nota) -->
-				<footer class="rodape">
-					<!-- Volta ao sistema onde a anotação mora (a tecla Esc faz o mesmo) -->
-					<a id="voltar" class="botao vidro" href="index.html">← Voltar ao sistema</a>
-					<!-- Abre a janelinha de confirmação para apagar (o JS troca o texto do botão para "Apagar nota" quando uma nota está aberta) -->
-					<button id="apagar" class="botao vidro perigo" type="button">Apagar anotação</button>
-				</footer>
-			</article>
+	<!-- Barra do topo, de uma linha: voltar, o lugar para onde o voltar leva, Editar / Concluir e o menu de opções (o conteúdo começa embaixo dela, então ela nunca cobre nada) -->
+	<header class="barra-app">
+		<!-- Volta ao sistema (ou, numa nota, à anotação principal); o destino e o nome acessível são preenchidos pelo JS -->
+		<a id="voltar" class="botao-icone" href="index.html" aria-label="Voltar">
+			<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+		</a>
+		<!-- Para onde o voltar leva e, embaixo, o nível de cima (preenchidos pelo JS) -->
+		<div class="barra-titulos">
+			<p id="barra-titulo" class="barra-titulo">Universo</p>
+			<p id="barra-subtitulo" class="barra-subtitulo" hidden></p>
 		</div>
+		<!-- Um botão só para ler e escrever: "Editar" abre o texto para escrever; "Concluir" volta a mostrar o texto formatado (o JS troca o texto e o data-modo); na tela estreitíssima só o ícone aparece (lápis ou "certo") -->
+		<button id="botao-editar" class="botao-barra-texto" type="button" data-modo="ler" hidden>
+			<span class="botao-barra-pilula">
+				<svg class="icone icone-editar" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+				<svg class="icone icone-concluir" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+				<span id="rotulo-editar" class="botao-barra-rotulo">Editar</span>
+			</span>
+		</button>
+		<!-- Abre o menu com renomear, detalhes e apagar -->
+		<button id="botao-menu" class="botao-icone" type="button" aria-label="Mais opções" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-opcoes" hidden>
+			<svg class="icone icone-cheio" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+		</button>
+	</header>
 
-		<!-- Janelinha de confirmação para apagar (o JS abre e fecha; o navegador cuida de deixar a página de trás travada e de fechar com Esc); serve para a anotação, para uma nota e para uma pasta -->
-		<dialog id="confirmar-apagar" class="dialogo vidro" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
-			<!-- Conteúdo da janelinha (o clique fora dele, no fundo escuro, fecha a janelinha) -->
-			<div class="dialogo-conteudo">
-				<!-- Pergunta (o JS troca o texto conforme o que será apagado) -->
-				<h2 id="dialogo-titulo" class="dialogo-titulo">Apagar esta anotação?</h2>
-				<!-- Explicação: o nome (preenchido pelo JS) e o resto da frase (também; diz o que mais será apagado junto) -->
-				<p id="dialogo-texto" class="dialogo-texto"><span id="dialogo-nome" class="dialogo-nome"></span><span id="dialogo-resto"> será apagada para sempre. Não dá para desfazer.</span></p>
-				<!-- Botões: Cancelar (já começa com o foco, para um Enter sem querer não apagar nada) e Apagar -->
-				<div class="dialogo-botoes">
-					<button id="cancelar-apagar" class="botao vidro" type="button" autofocus>Cancelar</button>
-					<button id="confirmar-apagar-botao" class="botao vidro perigo" type="button">Apagar</button>
-				</div>
+	<!-- Menu de opções: janelinha embaixo do botão de três pontos (o navegador cuida do foco e fecha com Esc e com o voltar do Android) -->
+	<dialog id="menu-opcoes" class="menu" aria-label="Mais opções">
+		<div class="menu-conteudo">
+			<!-- Leva o cursor ao nome, já selecionado -->
+			<button id="menu-renomear" class="menu-item" type="button">Renomear</button>
+			<!-- Datas completas, onde fica e o que há dentro -->
+			<button id="menu-detalhes" class="menu-item" type="button">Detalhes</button>
+			<div class="menu-divisor" role="presentation"></div>
+			<!-- Apaga o que está aberto e mostra o aviso "Desfazer" (o JS troca o texto para "Apagar nota" numa nota) -->
+			<button id="menu-apagar" class="menu-item menu-perigo" type="button">Apagar anotação</button>
+		</div>
+	</dialog>
+
+	<!-- Telas largas: as pastas e notas ficam fixas à esquerda (o JS põe o conteúdo aqui) -->
+	<aside id="barra-lateral" class="barra-lateral" aria-labelledby="titulo-pastas" hidden>
+		<!-- Conteúdo das pastas e notas: mora aqui nas telas largas e no painel que sobe de baixo nas estreitas (o JS muda de lugar conforme a largura) -->
+		<div id="conteudo-pastas" class="pastas">
+			<!-- Título e, no painel, o botão de fechar -->
+			<div class="pastas-topo">
+				<h2 id="titulo-pastas" class="pastas-titulo">Pastas e notas</h2>
+				<button id="fechar-pastas" class="botao-secundario pastas-fechar" type="button">Fechar</button>
 			</div>
-		</dialog>
-
-		<!-- Janelinha das pastas e notas: ações de um item, nome de uma pasta e "mover para…" (o JS troca o conteúdo; o navegador cuida do foco e do Esc) -->
-		<dialog id="janela" class="dialogo vidro" aria-labelledby="janela-titulo">
-			<!-- Formulário: o Enter no campo do nome envia -->
-			<form id="janela-form" class="dialogo-conteudo" method="dialog">
-				<!-- Título (preenchido pelo JS) -->
-				<h2 id="janela-titulo" class="dialogo-titulo"></h2>
-				<!-- Nome do item em questão (preenchido pelo JS) -->
-				<p id="janela-texto" class="dialogo-texto dialogo-nome"></p>
-				<!-- Meio: botões de ação, campo de nome ou lista de lugares (montado pelo JS) -->
-				<div id="janela-corpo"></div>
-				<!-- Aviso de problema (os leitores de tela leem quando aparece) -->
-				<p id="janela-erro" class="janela-erro" role="alert" hidden></p>
-				<!-- Botões do rodapé (montados pelo JS) -->
-				<div id="janela-botoes" class="dialogo-botoes"></div>
-			</form>
-		</dialog>
-
-		<!-- Visualizador de tela cheia de um arquivo anexado: a imagem, o PDF (no computador) ou um aviso com os botões (no celular); o JS preenche -->
-		<dialog id="visualizador" class="visualizador" aria-labelledby="visualizador-nome">
-			<!-- Topo: nome, detalhes e botões -->
-			<div class="visualizador-topo">
-				<!-- Nome e detalhes (formato, tamanho, medidas) -->
-				<div class="visualizador-titulos">
-					<h2 id="visualizador-nome" class="visualizador-nome"></h2>
-					<p id="visualizador-info" class="visualizador-info"></p>
-				</div>
-				<!-- Botões: Abrir (aba nova), Compartilhar (só onde o aparelho permite), Baixar e Fechar -->
-				<div class="visualizador-botoes">
-					<a id="visualizador-abrir" class="botao vidro" target="_blank" rel="noopener" hidden>Abrir</a>
-					<button id="visualizador-compartilhar" class="botao vidro" type="button" hidden>Compartilhar</button>
-					<a id="visualizador-baixar" class="botao vidro" hidden>Baixar</a>
-					<button id="visualizador-fechar" class="botao vidro" type="button" autofocus>Fechar</button>
-				</div>
+			<!-- Botões de criar: sempre fora das pastas (para criar dentro de uma pasta, use os três pontinhos dela) -->
+			<div class="pastas-botoes">
+				<button id="nova-nota" class="botao-secundario" type="button">+ Nota</button>
+				<button id="nova-pasta" class="botao-secundario" type="button">+ Pasta</button>
+				<button id="novo-arquivo" class="botao-secundario" type="button">+ Arquivo</button>
 			</div>
-			<!-- Meio: o arquivo -->
-			<div id="visualizador-corpo" class="visualizador-corpo"></div>
-		</dialog>
+			<!-- Andamento e problemas enquanto o painel está aberto ("Anexando…", "Arquivo grande demais"...): a linha embaixo do nome fica escondida atrás dele -->
+			<p id="aviso-pastas" class="pastas-aviso" role="status" aria-live="polite" hidden></p>
+			<!-- A árvore: a anotação principal no alto e, dentro dela, as pastas, as notas e os arquivos (desenhada pelo JS) -->
+			<ul id="arvore" class="arvore"></ul>
+		</div>
+	</aside>
+
+	<!-- Telas estreitas: painel que sobe de baixo com as pastas e notas (o navegador cuida do foco e fecha com Esc e com o voltar do Android) -->
+	<dialog id="painel-pastas" class="painel" aria-labelledby="titulo-pastas"></dialog>
+
+	<!-- Conteúdo principal: a anotação (ou a nota) aberta -->
+	<main class="pagina">
+		<article id="anotacao" class="anotacao" hidden>
+			<!-- Título da página: dentro dele fica o campo do nome (editável; o tracejado embaixo mostra isso; cresce em altura conforme o nome) -->
+			<h1 class="titulo">
+				<textarea id="nome" class="nome-anotacao" rows="1" spellcheck="false" placeholder="Nome da anotação" aria-label="Nome da anotação"></textarea>
+			</h1>
+			<!-- Quando foi editada e o aviso de salvamento ("Salvando…", "Salvo"...), numa linha só -->
+			<div class="linha-meta">
+				<p id="datas" class="datas"></p>
+				<!-- Os leitores de tela leem o aviso quando ele muda -->
+				<p id="estado" class="estado" role="status" aria-live="polite"></p>
+			</div>
+			<!-- Ferramentas: as pastas e notas (só nas telas estreitas; nas largas elas ficam à esquerda) e anexar -->
+			<div class="ferramentas">
+				<!-- Abre o painel das pastas e notas (o JS escreve quantos itens há) -->
+				<button id="abrir-pastas" class="botao-secundario" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="painel-pastas"><span id="rotulo-pastas">Pastas e notas</span></button>
+				<!-- Anexa imagens ou PDFs e põe a referência no texto, onde está o cursor (no celular, abre o menu com câmera, galeria e arquivos); também dá para colar ou arrastar -->
+				<button id="anexar" class="botao-secundario botao-ferramenta" type="button">
+					<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.4 11.4l-6.4 6.4a3.6 3.6 0 0 1-5.1-5.1l7.2-7.2a2.4 2.4 0 0 1 3.4 3.4l-7.1 7.1a1.2 1.2 0 0 1-1.7-1.7l6.4-6.4" /></svg>
+					Anexar
+				</button>
+			</div>
+			<!-- Seletor de arquivos do sistema (invisível: os botões "Anexar" e "+ Arquivo" o acionam) -->
+			<input id="escolher-arquivos" class="seletor-oculto" type="file" multiple tabindex="-1" aria-hidden="true">
+			<!-- Anotação formatada (Markdown), montada pelo JS; tocar no texto abre a edição naquela linha -->
+			<div id="leitura" class="leitura" hidden></div>
+			<!-- Texto da anotação em Markdown (editável; cresce em altura conforme o texto e mantém as quebras de linha) -->
+			<textarea id="texto" class="texto-anotacao" placeholder="Escreva sua anotação aqui…" aria-label="Texto da anotação"></textarea>
+		</article>
 
 		<!-- Aviso que aparece quando a anotação não existe (link quebrado ou anotação já apagada) -->
-		<section id="nao-encontrada" class="anotacao vidro" hidden>
-			<!-- Título do aviso -->
-			<h1 class="nome">Anotação não encontrada</h1>
-			<!-- Explicação e saída -->
-			<p class="texto">Ela pode ter sido apagada, ou o endereço está incompleto.</p>
-			<!-- Volta ao Universo -->
-			<footer class="rodape">
-				<a class="botao vidro" href="index.html">← Voltar ao Universo</a>
-			</footer>
+		<section id="nao-encontrada" class="anotacao" hidden>
+			<h1 class="nao-encontrada-titulo">Anotação não encontrada</h1>
+			<p class="nao-encontrada-texto">Ela pode ter sido apagada, ou o endereço está incompleto.</p>
+			<a class="botao-principal" href="index.html">Abrir o Universo</a>
 		</section>
 	</main>
+
+	<!-- Aviso "Anotação apagada · Desfazer" (o desfazer.js preenche; fica até tocar, fechar ou mudar de tela); a primeira linha é só para os leitores de tela -->
+	<div id="desfazer" class="desfazer-lugar desfazer-solto">
+		<p id="desfazer-fala" class="desfazer-fala" role="status"></p>
+		<div id="desfazer-caixa" class="desfazer" hidden>
+			<p id="desfazer-texto" class="desfazer-texto" aria-hidden="true"></p>
+			<button id="botao-desfazer" class="desfazer-botao" type="button" aria-describedby="desfazer-texto">Desfazer</button>
+			<button id="fechar-desfazer" class="botao-icone" type="button" aria-label="Fechar aviso">
+				<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
+		</div>
+	</div>
+
+	<!-- Janelinha de confirmação para apagar: só aparece quando não dá para guardar a cópia do "Desfazer" (armazenamento cheio ou bloqueado); serve para a anotação, uma nota, uma pasta ou um arquivo (o JS troca os textos) -->
+	<dialog id="confirmar-apagar" class="janela" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
+		<div class="janela-conteudo">
+			<h2 id="dialogo-titulo" class="janela-titulo">Apagar esta anotação?</h2>
+			<!-- O nome (em destaque) e o resto da frase, que diz o que mais vai junto -->
+			<p id="dialogo-texto" class="janela-texto"><span id="dialogo-nome" class="janela-nome-do-item"></span><span id="dialogo-resto"></span></p>
+			<!-- Cancelar já começa com o foco: um Enter sem querer não apaga nada -->
+			<div class="janela-botoes">
+				<button id="cancelar-apagar" class="botao-secundario" type="button" autofocus>Cancelar</button>
+				<button id="confirmar-apagar-botao" class="botao-perigo" type="button">Apagar</button>
+			</div>
+		</div>
+	</dialog>
+
+	<!-- Janelinha das pastas e notas: ações de um item, nome de uma pasta e "mover para…" (o arvore.js troca o conteúdo) -->
+	<dialog id="janela" class="janela" aria-labelledby="janela-titulo">
+		<!-- Formulário: o Enter no campo do nome envia (novalidate: quem confere o nome é o JS, com a mensagem logo abaixo do campo) -->
+		<form id="janela-form" class="janela-conteudo" method="dialog" novalidate>
+			<h2 id="janela-titulo" class="janela-titulo"></h2>
+			<!-- Nome do item em questão -->
+			<p id="janela-texto" class="janela-texto janela-nome-do-item"></p>
+			<!-- Meio: as ações, o campo de nome ou a lista de lugares -->
+			<div id="janela-corpo"></div>
+			<!-- Problema (os leitores de tela leem quando aparece) -->
+			<p id="janela-erro" class="campo-erro" role="alert" hidden></p>
+			<div id="janela-botoes" class="janela-botoes"></div>
+		</form>
+	</dialog>
+
+	<!-- Janelinha de detalhes: datas completas, onde fica e o que há dentro (o JS preenche) -->
+	<dialog id="janela-detalhes" class="janela" aria-labelledby="detalhes-titulo">
+		<div class="janela-conteudo">
+			<h2 id="detalhes-titulo" class="janela-titulo">Detalhes</h2>
+			<dl id="detalhes-lista" class="detalhes"></dl>
+			<div class="janela-botoes">
+				<button id="fechar-detalhes" class="botao-secundario" type="button" autofocus>Fechar</button>
+			</div>
+		</div>
+	</dialog>
+
+	<!-- Visualizador de tela cheia de um arquivo anexado: a imagem, o PDF (no computador) ou um aviso com os botões (no celular); o JS preenche -->
+	<dialog id="visualizador" class="visualizador" aria-labelledby="visualizador-nome">
+		<!-- Topo: nome, detalhes e botões -->
+		<div class="visualizador-topo">
+			<!-- Nome e detalhes (formato, tamanho, medidas) -->
+			<div class="visualizador-titulos">
+				<h2 id="visualizador-nome" class="visualizador-nome"></h2>
+				<p id="visualizador-info" class="visualizador-info"></p>
+			</div>
+			<!-- Botões: Abrir (aba nova), Compartilhar (só onde o aparelho permite), Baixar e Fechar -->
+			<div class="visualizador-botoes">
+				<a id="visualizador-abrir" class="botao-secundario" target="_blank" rel="noopener" hidden>Abrir</a>
+				<button id="visualizador-compartilhar" class="botao-secundario" type="button" hidden>Compartilhar</button>
+				<a id="visualizador-baixar" class="botao-secundario" hidden>Baixar</a>
+				<button id="visualizador-fechar" class="botao-secundario" type="button" autofocus>Fechar</button>
+			</div>
+		</div>
+		<!-- Meio: o arquivo -->
+		<div id="visualizador-corpo" class="visualizador-corpo"></div>
+	</dialog>
 
 	<!-- Camada de dados (localStorage) -->
 	<script src="js/dados.js"></script>
@@ -178,7 +214,7 @@
 	<script src="js/util.js"></script>
 	<!-- Desenha um céu: nuvens de poeira cósmica e estrelas da janela inteira -->
 	<script src="js/ceu.js"></script>
-	<!-- Desenha o céu de fundo (o mesmo do Cadastro) -->
+	<!-- Desenha o céu de fundo (só quando ele está à vista) -->
 	<script src="js/fundo-cadastro.js"></script>
 	<!-- Interpretador de Markdown: transforma o texto da anotação em títulos, listas, negrito etc. -->
 	<script src="js/markdown.js"></script>
@@ -186,7 +222,9 @@
 	<script src="js/arquivos.js"></script>
 	<!-- Anexos da página: anexar, colar, arrastar, mostrar dentro da anotação e o visualizador -->
 	<script src="js/anexos.js"></script>
-	<!-- Barra lateral: a árvore de pastas e notas do planeta, com as janelinhas de criar, renomear, mover e as ações -->
+	<!-- Aviso "Desfazer" depois de apagar -->
+	<script src="js/desfazer.js"></script>
+	<!-- Pastas e notas: a árvore, o painel, a barra lateral e as janelinhas de criar, renomear, mover e as ações -->
 	<script src="js/arvore.js"></script>
 	<!-- Monta a página da anotação a partir do ?planeta= (e do ?nota=) da URL -->
 	<script src="js/anotacao.js"></script>

@@ -2,8 +2,8 @@
 
 /* ---------- Constantes ---------- */
 const CORES_HALO = ["#7fa8ff", "#b48cff", "#ff9ec7"];	// Cor do brilho em volta da galáxia: azul, violeta e rosa
-const LARGURA_MAPA = 1600;								// Largura do mapa (mesmo sistema de coordenadas do SVG)
-const ALTURA_MAPA = 1000;								// Altura do mapa
+const LADO_MAIOR_DO_MAPA = 1600;							// Lado maior do mapa, em unidades (a largura, com a tela deitada; a altura, com a tela em pé)
+const LADO_MENOR_DO_MAPA = 1000;							// Lado menor do mapa
 const INICIO_BRACO = 0.12;								// Onde os braços começam na miniatura (fração do raio; o núcleo cobre o começo)
 const INICIO_BRACO_GRANDE = 0.03;						// Onde os braços começam na galáxia grande (quase no centro: eles nascem do núcleo)
 const MARGEM_X = 50;									// Folga mínima nas laterais da galáxia grande
@@ -12,6 +12,27 @@ const SISTEMAS_POR_BRACO = 8;							// Quantos sistemas cabem em cada braço
 const T_INICIAL = 0.3;									// Onde no braço fica o 1º sistema (0 = centro, 1 = ponta)
 const T_PASSO = 0.09;									// Distância (ao longo do braço) entre um sistema e o próximo
 const DISTANCIA_MINIMA = 75;							// Distância mínima, no mapa, entre dois sistemas (para as miniaturas não se sobreporem)
+const SISTEMAS_EM_PE = 12;								// Com a tela em pé, quantos sistemas o mapa da galáxia mostra (mais que isso, os cartões com os nomes não cabem num celular; o resto fica na lista)
+const T_FINAL_EM_PE = 0.93;								// Com a tela em pé, onde no braço fica o último sistema: os sistemas se espalham pelo braço todo, para sobrar lugar para os cartões
+
+/* ---------- Formato do mapa ---------- */
+// Celular ou tablet em pé: o mapa inteiro gira para caber na tela sem rolar de lado (a mesma condição do app.css; em tela larga, com a lista ao lado, o mapa é sempre deitado)
+const telaEmPe = window.matchMedia("(max-width: 839px) and (orientation: portrait)");
+const formatoDoMapa = { emPe: false, largura: LADO_MAIOR_DO_MAPA, altura: LADO_MENOR_DO_MAPA };	// Formato de agora: em pé (1000 x 1600) ou deitado (1600 x 1000); todas as contas do mapa leem daqui
+
+// Função que acerta o formato do mapa com a posição da tela; devolve verdadeiro se ele mudou (quem chama redesenha as telas: tudo o que estava desenhado era para o outro formato)
+function acertarFormatoDoMapa() {
+	if (telaEmPe.matches === formatoDoMapa.emPe) return false;				// Continua no mesmo formato
+	formatoDoMapa.emPe = telaEmPe.matches;									// Anota o formato novo
+	formatoDoMapa.largura = formatoDoMapa.emPe ? LADO_MENOR_DO_MAPA : LADO_MAIOR_DO_MAPA;	// Largura do mapa
+	formatoDoMapa.altura = formatoDoMapa.emPe ? LADO_MAIOR_DO_MAPA : LADO_MENOR_DO_MAPA;	// Altura do mapa
+	// Os três desenhos do palco usam o mesmo sistema de coordenadas
+	document.querySelectorAll("#universo, #mapa, #mapa-sistema").forEach(function (svg) {
+		svg.setAttribute("viewBox", `0 0 ${formatoDoMapa.largura} ${formatoDoMapa.altura}`);	// Medidas do desenho
+	});
+	return true;															// O formato mudou
+}
+acertarFormatoDoMapa();														// Ao abrir a página, já vale o formato certo (o index.html começa deitado)
 
 /* ---------- Parâmetros ---------- */
 // Função que sorteia o "jeito" de uma galáxia a partir do id dela (sempre o mesmo para o mesmo id)
@@ -21,7 +42,7 @@ function parametrosDaGalaxia(id) {
 	const bracos = 2 + Math.floor(sorteio() * 2);						// Número de braços da espiral: 2 ou 3
 	const voltas = 0.7 + sorteio() * 0.5;								// Quanto cada braço gira da borda ao centro (0,7 a 1,2 volta)
 	const sentido = sorteio() < 0.5 ? 1 : -1;							// Direção do giro: horário (1) ou anti-horário (-1)
-	const giro = sorteio() * 180;										// Rotação da galáxia inteira, de 0 a 180 graus
+	const giro = sorteio() * 180 + (formatoDoMapa.emPe ? 90 : 0);		// Rotação da galáxia inteira, de 0 a 180 graus (com a tela em pé, a galáxia gira junto com o mapa: é o mesmo desenho, um quarto de volta adiante)
 	const achatamento = 0.45 + sorteio() * 0.4;							// Quanto a galáxia é vista "de lado" (0,45 bem inclinada a 0,85 quase de frente)
 	const tamanho = 0.85 + sorteio() * 0.3;								// Tamanho da miniatura (85% a 115% do raio médio)
 	const achatamentoGrande = 0.7 + (achatamento - 0.45) * 0.75;		// Na versão grande a galáxia é vista mais "de frente" (0,7 a 1), para preencher a tela
@@ -48,9 +69,9 @@ function geometriaDaGalaxia(p) {
 	const meiaLargura = Math.sqrt(c * c + k * k * s * s);					// Meia-largura da galáxia (raio 1) depois de achatada e girada
 	const meiaAltura = Math.sqrt(s * s + k * k * c * c);					// Meia-altura da galáxia (raio 1) depois de achatada e girada
 	const folgaHalo = 1.12;													// O brilho em volta vai até 1,12 vez o raio
-	const raioPelaLargura = (LARGURA_MAPA / 2 - MARGEM_X) / (meiaLargura * folgaHalo);	// Maior raio que cabe na largura
-	const raioPelaAltura = (ALTURA_MAPA / 2 - MARGEM_Y) / (meiaAltura * folgaHalo);		// Maior raio que cabe na altura
-	return { raio: Math.min(raioPelaLargura, raioPelaAltura), cx: LARGURA_MAPA / 2, cy: ALTURA_MAPA / 2 };	// Usa o menor dos dois e centraliza no mapa
+	const raioPelaLargura = (formatoDoMapa.largura / 2 - MARGEM_X) / (meiaLargura * folgaHalo);	// Maior raio que cabe na largura
+	const raioPelaAltura = (formatoDoMapa.altura / 2 - MARGEM_Y) / (meiaAltura * folgaHalo);		// Maior raio que cabe na altura
+	return { raio: Math.min(raioPelaLargura, raioPelaAltura), cx: formatoDoMapa.largura / 2, cy: formatoDoMapa.altura / 2 };	// Usa o menor dos dois e centraliza no mapa
 }
 
 // Função que leva um ponto das coordenadas da galáxia (disco de raio 1) para as coordenadas do mapa
@@ -69,10 +90,13 @@ function posicoesDosSistemas(p, geo) {
 	const sorteio = criarSorteador(p.semente + 12345);						// Sorteador só para as pequenas variações das posições
 	const posicoes = [];													// Lista de pontos que será devolvida
 	const ajustes = [0, 0.03, -0.03, 0.06, -0.06];							// Deslocamentos ao longo do braço que tentamos, se o ponto ideal ficar apertado
+	// Com a tela em pé são menos sistemas, espalhados do começo à ponta de cada braço
+	const passos = formatoDoMapa.emPe ? Math.ceil(SISTEMAS_EM_PE / p.bracos) : SISTEMAS_POR_BRACO;	// Quantos sistemas em cada braço
+	const distanciaNoBraco = formatoDoMapa.emPe ? (T_FINAL_EM_PE - T_INICIAL) / (passos - 1) : T_PASSO;	// Distância entre um sistema e o próximo do mesmo braço
 	// Vai do centro para a ponta: cada passo coloca um sistema em cada braço
-	for (let passo = 0; passo < SISTEMAS_POR_BRACO; passo++) {
+	for (let passo = 0; passo < passos; passo++) {
 		for (let braco = 0; braco < p.bracos; braco++) {
-			const t = T_INICIAL + passo * T_PASSO + (sorteio() - 0.5) * 0.03;	// Posição ao longo do braço, com uma pequena variação
+			const t = T_INICIAL + passo * distanciaNoBraco + (sorteio() - 0.5) * 0.03;	// Posição ao longo do braço, com uma pequena variação
 			const lado = (sorteio() - 0.5) * 0.06;							// Pequeno desvio para dentro ou para fora do braço
 			// Tenta o ponto ideal e, se ele ficar perto demais de outro sistema, tenta um pouco mais para dentro ou para fora
 			for (const ajuste of ajustes) {

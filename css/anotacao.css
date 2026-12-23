@@ -1,283 +1,246 @@
-/* Estilos da página da anotação: um cartão de vidro largo, feito para ler (o céu de fundo é o mesmo do Cadastro) */
+/* Estilos da página da anotação, escritos a partir do celular (os ajustes para telas maiores ficam no fim, com min-width); as cores, a barra do topo, o menu, as janelinhas, os campos e os botões vêm do css/base.css, carregado antes */
 
 /* ---------- Base da página ---------- */
-/* Página inteira: sem margem, texto branco e o céu atrás */
-body {
-	margin: 0;							/* Tira a margem padrão (a faixa branca) */
-	box-sizing: border-box;				/* O espaço interno de baixo entra na altura mínima (sem rolagem à toa) */
-	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);	/* No iPhone, o conteúdo fica fora da barra de status, do recorte da câmera e da barrinha de baixo (o céu continua até as bordas); fora dele, tudo vale 0 */
-	min-height: 100vh;					/* Ocupa pelo menos a altura da janela (e cresce com o texto) */
-	font-family: system-ui, sans-serif;	/* Fonte padrão do sistema */
-	color: #fff;						/* Texto branco */
-	background: #05060f;				/* Cor do espaço: as nuvens e as estrelas são desenhadas por cima dela */
+/* Elementos com o atributo hidden somem de verdade, mesmo que outra regra defina "display" (os botões da base usam inline-flex) */
+[hidden] {
+	display: none !important;			/* Escondido sempre vence */
 }
 
-/* Céu de fundo: um canvas que cobre a janela inteira, atrás de tudo (desenhado pelo js/fundo-cadastro.js) */
+/* As janelinhas (css/base.css) nunca passam da parte visível da tela: com o teclado aberto, a página encolhe (interactive-widget=resizes-content, no anotacao.html) e o dvh encolhe junto */
+:root {
+	--altura-visivel: 100vh;			/* Navegadores sem dvh */
+	--altura-visivel: 100dvh;			/* Altura da parte visível da tela */
+}
+
+/* Ao rolar até um item (pelo Tab do teclado, por exemplo), ele para embaixo da barra do topo, nunca escondido atrás dela */
+html {
+	scroll-padding-top: calc(var(--altura-barra) + 8px);	/* Faixa da barra do topo (css/base.css) e um respiro */
+	scroll-padding-bottom: calc(var(--faixa-desfazer, 0px) + 8px);	/* Nem atrás do aviso "Desfazer", quando ele está no pé da tela (o desfazer.js mede) */
+}
+
+/* Página inteira: superfície sólida no celular (o céu só aparece nas margens das telas largas) */
+body {
+	margin: 0;							/* Sem a margem padrão */
+	min-height: 100vh;					/* Ocupa pelo menos a altura da janela (e cresce com o texto) */
+	background: var(--superficie);		/* Superfície sólida, sem vidro nem gradiente */
+	color: var(--texto);				/* Texto principal */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Céu de fundo: escondido no celular (o fundo-cadastro.js nem desenha); nas telas largas cobre a janela, atrás de tudo */
 #fundo-cadastro {
-	position: fixed;					/* Fica parado quando a página rola */
+	display: none;						/* Escondido no celular */
+	position: fixed;					/* Parado quando a página rola */
 	inset: 0;							/* Cola nas quatro bordas da janela */
 	width: 100%;						/* Largura total */
 	height: 100%;						/* Altura total */
-	z-index: -1;						/* Atrás de tudo */
-	pointer-events: none;				/* Não atrapalha cliques */
 }
 
-/* Coluna central onde ficam o caminho e a anotação */
+/* Conteúdo: começa embaixo da barra do topo, que é fixa (assim ela nunca cobre o nome nem o texto) */
 .pagina {
-	box-sizing: border-box;				/* O padding entra na largura máxima */
-	max-width: 820px;					/* Largura confortável para ler */
-	margin: 0 auto;						/* Centraliza a coluna */
-	padding: 24px 24px 64px;			/* Espaço em volta (mais embaixo, para o texto não colar na borda) */
+	position: relative;					/* Fica acima do céu */
+	padding-top: var(--altura-barra);	/* Reserva a faixa da barra do topo */
 }
 
-/* ---------- Vidro ---------- */
-/* Vidro colorless (estilo Apple), igual ao do resto do projeto: branco translúcido, borda sutil e desfoque leve */
-.vidro {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05));	/* Branco translúcido, sem cor */
-	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
-	-webkit-backdrop-filter: blur(2px);	/* Desfoque do fundo (Safari) */
-	backdrop-filter: blur(2px);			/* Desfoque do fundo */
-	box-shadow:
-		inset 1px 1px 0 rgb(255 255 255 / 0.5),
-		inset -1px -1px 0 rgb(255 255 255 / 0.5),
-		0 12px 40px rgb(0 0 0 / 0.35);	/* Brilho nas bordas e sombra */
-}
-
-/* ---------- Caminho no topo ---------- */
-/* Lista do caminho: em linha, sem marcadores, quebrando para a linha de baixo se faltar espaço */
-.caminho ol {
-	display: flex;						/* Partes lado a lado */
-	flex-wrap: wrap;					/* Quebra de linha quando não cabe */
-	gap: 4px 0;							/* Espaço entre linhas, se quebrar */
-	margin: 0 0 20px;					/* Espaço embaixo do caminho */
-	padding: 0;							/* Tira o recuo padrão da lista */
-	list-style: none;					/* Sem marcadores */
-	font-size: 14px;					/* Texto do caminho */
-	text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);	/* Sombra para ler sobre o céu */
-}
-
-/* Cada parte do caminho: nomes longos são cortados com "…" */
-.caminho li {
-	max-width: 260px;					/* Largura máxima de cada parte */
-	overflow: hidden;					/* O que passa é escondido... */
-	text-overflow: ellipsis;			/* ...e termina com "…" */
-	white-space: nowrap;				/* Cada parte numa linha só */
-}
-
-/* Separador "›" antes de cada parte, menos da primeira */
-.caminho li + li::before {
-	content: "›";						/* Símbolo do separador */
-	margin: 0 8px;						/* Espaço dos dois lados */
-	opacity: 0.5;						/* Discreto */
-}
-
-/* Links do caminho: brancos, sem sublinhado, e sublinhados ao passar o mouse */
-.caminho a {
-	color: #fff;						/* Branco */
-	text-decoration: none;				/* Sem sublinhado */
-	opacity: 0.8;						/* Um pouco apagado */
-}
-
-/* Link do caminho em destaque ao passar o mouse ou focar com o teclado */
-.caminho a:hover,
-.caminho a:focus-visible {
-	opacity: 1;							/* Totalmente visível */
-	text-decoration: underline;			/* Sublinhado */
-}
-
-/* A parte atual (a anotação) fica mais forte */
-.caminho [aria-current] {
-	font-weight: 600;					/* Mais grossa */
-}
-
-/* Telas de toque (dedo): cada parte do caminho ganha altura de uns 44px para dar para tocar; o espaço de baixo diminui para o caminho continuar ocupando o mesmo lugar */
-@media (pointer: coarse) {
-	.caminho a,
-	.caminho [aria-current] {
-		display: inline-block;			/* Permite dar altura ao link */
-		padding: 13px 2px;				/* Aumenta a área de toque (e alinha a parte atual com os links) */
-	}
-	.caminho ol {
-		margin-bottom: 7px;				/* Os 13px de baixo do último link já fazem parte do espaço de antes */
-	}
-}
-
-/* ---------- Anotação ---------- */
-/* Cartão da anotação (e o aviso de "não encontrada"): vidro largo com cantos bem arredondados */
+/* A anotação (e o aviso de "não encontrada"): margem de 16px dos lados (24px a partir de 600px) e espaço embaixo, fora da barrinha do iPhone */
 .anotacao {
-	padding: 32px 40px;					/* Espaço interno */
-	border-radius: 28px;				/* Cantos arredondados */
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	padding: 16px calc(var(--margem) + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom) + var(--faixa-desfazer, 0px)) calc(var(--margem) + env(safe-area-inset-left));	/* Margens (e fora do recorte da câmera, com o celular deitado); embaixo, também o espaço do aviso "Desfazer" */
 }
 
-/* Título do aviso "não encontrada": grande, e quebra nomes longos em vez de estourar a página */
-.nome {
-	margin: 0 0 8px;					/* Espaço embaixo */
-	font-size: 32px;					/* Tamanho do título */
-	line-height: 1.2;					/* Altura da linha */
-	overflow-wrap: anywhere;			/* Quebra palavras muito compridas */
+/* ---------- Botão Editar / Concluir (na barra do topo) ---------- */
+/* O botão inteiro é o alvo de toque de 48px; a pílula de dentro é o desenho */
+.botao-barra-texto {
+	display: inline-flex;				/* Centraliza a pílula */
+	flex: none;							/* Nunca encolhe */
+	align-items: center;				/* No meio da altura */
+	justify-content: center;			/* No meio da largura */
+	min-width: var(--alvo);				/* Alvo de toque de 48px... */
+	height: var(--alvo);				/* ...de largura e de altura */
+	padding: 0;							/* Sem espaço interno: quem tem é a pílula */
+	border: 0;							/* Sem borda */
+	border-radius: 12px;				/* Cantos do contorno do foco */
+	background: transparent;			/* Sem fundo */
+	color: var(--acento);				/* "Editar" na cor de ação */
+	font: inherit;						/* Mesma fonte da barra */
+	font-size: 16px;					/* Tamanho do texto */
+	line-height: 24px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
 }
 
-/* Título da anotação: só carrega o campo do nome (o tamanho da letra vem do campo) */
+/* Pílula: ícone (só na tela estreitíssima) e texto */
+.botao-barra-pilula {
+	display: inline-flex;				/* Ícone e texto lado a lado */
+	align-items: center;				/* No meio da altura */
+	gap: 6px;							/* Espaço entre o ícone e o texto */
+	box-sizing: border-box;				/* A borda entra no tamanho */
+	height: 40px;						/* Um pouco menor que o alvo de toque */
+	padding: 0 8px;						/* Espaço dos lados */
+	border: 2px solid transparent;		/* Borda invisível (o "Concluir" tem fundo; os dois ficam do mesmo tamanho) */
+	border-radius: 12px;				/* Cantos arredondados */
+}
+
+/* Editando: "Concluir" preenchido com a cor de ação, para ficar claro como sair da edição */
+.botao-barra-texto[data-modo="editar"] {
+	color: var(--sobre-acento);			/* Texto escuro sobre o acento */
+}
+.botao-barra-texto[data-modo="editar"] .botao-barra-pilula {
+	background: var(--acento);			/* Cor de ação */
+	border-color: var(--acento);		/* Borda da mesma cor */
+}
+
+/* Pressionado */
+.botao-barra-texto:active .botao-barra-pilula {
+	background: var(--superficie-alta);	/* Fundo um pouco mais claro enquanto o dedo está nele */
+}
+.botao-barra-texto[data-modo="editar"]:active .botao-barra-pilula {
+	background: var(--acento);			/* O "Concluir" continua preenchido... */
+	filter: brightness(0.88);			/* ...um pouco mais escuro */
+}
+
+/* Na tela estreitíssima (ou com a fonte muito ampliada) só o ícone aparece: lápis para editar, "certo" para concluir; o texto continua lá para os leitores de tela */
+.botao-barra-rotulo {
+	position: absolute;					/* Fora do fluxo... */
+	width: 1px;							/* ...minúsculo... */
+	height: 1px;						/* ...minúsculo... */
+	overflow: hidden;					/* ...e sem partes à mostra */
+	clip-path: inset(50%);				/* Invisível, mas lido pelos leitores de tela */
+	white-space: nowrap;				/* Não quebra (não muda a leitura) */
+}
+.botao-barra-texto[data-modo="ler"] .icone-concluir,
+.botao-barra-texto[data-modo="editar"] .icone-editar {
+	display: none;						/* Só o ícone do modo atual */
+}
+
+/* ---------- Nome, datas e ferramentas ---------- */
+/* Título da página: só tem o campo do nome dentro */
 .titulo {
-	margin: 0 0 4px;					/* Pouco espaço embaixo (as datas vêm logo depois) */
-	font-size: inherit;					/* O tamanho padrão de h1 não vale: quem manda é o campo */
+	margin: -9px 0 0;					/* Compensa o espaço interno do campo: as letras ficam onde estariam sem ele */
+	font-size: inherit;					/* O tamanho é do campo */
 }
 
-/* Linha das datas (à esquerda) e do aviso de salvamento (à direita); mantém altura fixa para nada pular quando o aviso aparece */
-.linha-meta {
-	display: flex;						/* Datas e aviso lado a lado */
-	flex-wrap: wrap;					/* Em telas estreitas, o aviso desce para a linha de baixo */
-	justify-content: space-between;		/* Datas na esquerda, aviso na direita */
-	align-items: baseline;				/* Alinha pelas letras */
-	gap: 4px 16px;						/* Espaço entre os dois */
-	min-height: 20px;					/* Altura mínima da linha, mesmo sem datas nem aviso */
-	margin: 0 0 20px;					/* Espaço embaixo */
-	font-size: 13px;					/* Texto pequeno */
-}
-
-/* Datas: pequenas e discretas, logo abaixo do nome */
-.datas {
-	margin: 0;							/* Sem margem extra */
-	color: rgb(255 255 255 / 0.65);		/* Branco discreto */
-}
-
-/* Aviso de salvamento: discreto, no canto direito */
-.estado {
-	margin: 0 0 0 auto;					/* Empurra o aviso para a direita */
-	color: rgb(255 255 255 / 0.65);		/* Branco discreto */
-}
-
-/* Aviso de problema (nome vazio, não salvou...): destacado */
-.estado.aviso {
-	color: #ffd9a0;						/* Âmbar suave, o único toque de cor da página */
-}
-
-/* Campos editáveis (nome e texto): sem cara de formulário, parecem texto da própria página */
-.campo {
-	display: block;						/* Ocupa a linha inteira */
-	box-sizing: border-box;				/* O espaço interno entra na largura */
-	width: calc(100% + 24px);			/* Um pouco mais largo que o cartão para o texto alinhar com o resto (compensa a margem negativa) */
-	margin: 0 -12px;					/* Puxa o campo para fora para o texto ficar alinhado à esquerda */
-	padding: 8px 12px;					/* Espaço interno em volta do texto */
-	border: 0;							/* Sem borda */
-	border-radius: 14px;				/* Cantos arredondados (aparecem ao passar o mouse e ao focar) */
-	outline: none;						/* O destaque do foco é feito abaixo, com sombra */
-	background: transparent;			/* Sem fundo: o vidro do cartão aparece */
-	color: #fff;						/* Texto branco */
-	caret-color: #fff;					/* Cursor de digitação branco */
-	font: inherit;						/* Mesma fonte do resto da página */
+/* Campo do nome: 24px, negrito; o tracejado embaixo, sempre à vista, mostra que dá para tocar e trocar o nome */
+.nome-anotacao {
+	display: block;						/* Linha inteira */
+	box-sizing: border-box;				/* A borda entra na altura */
+	width: 100%;						/* Largura toda */
+	margin: 0;							/* Sem margem padrão */
+	padding: 9px 0 6px;					/* Área de toque de 45px (letras de 30px); embaixo, o espaço até o tracejado */
+	border: 0;							/* Sem borda... */
+	border-bottom: 1px dashed var(--borda-campo);	/* ...só o tracejado embaixo (3:1 ou mais) */
+	border-radius: 0;					/* Sem cantos */
+	background: transparent;			/* Sem fundo */
+	color: var(--texto);				/* Texto principal */
+	caret-color: var(--acento);			/* Cursor de digitação na cor de ação */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 24px;					/* Tamanho do nome */
+	line-height: 30px;					/* Altura da linha */
+	font-weight: 700;					/* Negrito */
 	resize: none;						/* Sem a alça de redimensionar */
-	overflow: hidden;					/* Sem barra de rolagem: o campo cresce com o conteúdo (o JS ajusta a altura) */
-	overflow-wrap: anywhere;			/* Quebra palavras muito compridas */
-	transition: background-color 0.15s, box-shadow 0.15s;	/* Suaviza o destaque ao passar o mouse e ao focar */
+	overflow: hidden;					/* Sem barra de rolagem: o campo cresce com o nome (o JS ajusta a altura) */
+	overflow-wrap: anywhere;			/* Quebra nomes enormes */
+	cursor: text;						/* Cursor de texto */
 }
 
-/* Campo mais claro ao passar o mouse, para mostrar que dá para editar */
-.campo:hover {
-	background: rgb(255 255 255 / 0.04);	/* Branco bem fraco */
+/* Nome em edição: o tracejado vira uma linha de 2px na cor de ação */
+.nome-anotacao:focus {
+	outline: none;						/* Sem o contorno padrão... */
+	padding-bottom: 5px;				/* (a linha mais grossa ocupa 1px a mais) */
+	border-bottom: 2px solid var(--acento);	/* ...a linha embaixo mostra o foco */
 }
 
-/* Campo em foco (cursor dentro): fundo um pouco mais claro e contorno fino */
-.campo:focus {
-	background: rgb(255 255 255 / 0.08);	/* Branco fraco */
-	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);	/* Contorno fino */
+/* Texto que aparece quando o campo do nome está vazio */
+.nome-anotacao::placeholder,
+.texto-anotacao::placeholder {
+	color: var(--texto-2);				/* Discreto, mas legível */
+	opacity: 1;							/* O Firefox apaga o texto por padrão */
 }
 
-/* Texto que aparece quando o campo está vazio */
-.campo::placeholder {
-	color: rgb(255 255 255 / 0.45);		/* Branco apagado */
+/* Linha embaixo do nome: quando foi editada e o aviso de salvamento ("Editada hoje às 09:30 · Salvo") */
+.linha-meta {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Avisos longos descem para a linha de baixo */
+	margin: 6px 0 16px;					/* Espaço em volta */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--texto-2);				/* Discreto */
+}
+.datas,
+.estado {
+	margin: 0;							/* Sem a margem padrão do parágrafo */
 }
 
-/* Campo do nome: grande, uma linha só (cresce se o nome for comprido) */
-.campo-nome {
-	font-size: 32px;					/* Tamanho do nome */
-	font-weight: 700;					/* Negrito, como o antigo título */
-	line-height: 1.2;					/* Altura da linha */
+/* Ponto entre a data e o aviso (só quando os dois aparecem; os leitores de tela pulam o ponto) */
+.datas:not([hidden]) + .estado:not(:empty)::before {
+	content: "·";						/* Navegadores antigos */
+	content: "·" / "";					/* O ponto, sem texto para os leitores de tela */
+	margin: 0 6px;						/* Espaço dos dois lados */
 }
 
-/* Campo do texto: grande e arejado, com altura mínima para dar para clicar e escrever mesmo quando está vazio */
-.campo-texto {
-	min-height: 240px;					/* Altura mínima do campo */
-	font-size: 18px;					/* Tamanho confortável para ler */
-	line-height: 1.65;					/* Linhas bem espaçadas */
-	white-space: pre-wrap;				/* Mantém as quebras de linha e os espaços do texto */
+/* Aviso de problema (nome vazio, não salvou...): âmbar */
+.estado.aviso {
+	color: var(--aviso);				/* Âmbar */
 }
 
-/* ---------- Ler e editar ---------- */
-/* O atributo "hidden" esconde o campo de texto e a leitura (sem esta regra, o "display" deles mandaria mais que ele) */
-.campo[hidden],
-.leitura[hidden] {
-	display: none;						/* Escondido de verdade */
+/* Ferramentas: "Pastas e notas" (só nas telas estreitas) e "Anexar", com 48px de altura; quebram de linha se não couberem */
+.ferramentas {
+	display: flex;						/* Lado a lado */
+	flex-wrap: wrap;					/* Quebram de linha na tela estreitíssima */
+	gap: 8px;							/* Espaço entre os alvos */
+	margin: 0 0 16px;					/* Espaço até o texto */
 }
 
-/* Alternador Ler / Editar: duas peças dentro de uma moldura escura; a do modo atual fica mais clara */
-.modos {
-	display: inline-flex;				/* Botões lado a lado */
-	gap: 2px;							/* Espaço mínimo entre os dois */
-	margin: 0 0 12px;					/* Espaço embaixo, antes do texto */
-	padding: 3px;						/* Moldura em volta dos botões */
-	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
-	border-radius: 14px;				/* Cantos arredondados */
-	background: rgb(0 0 0 / 0.25);		/* Fundo escuro translúcido */
+.ferramentas .botao-secundario {
+	padding-left: 14px;					/* Menos espaço dos lados: os dois botões cabem numa linha só a partir de 320px */
+	padding-right: 14px;				/* Igual do outro lado */
+}
+/* Botão com ícone (o "Anexar"): um pouco menos de espaço do lado do ícone */
+.ferramentas .botao-ferramenta {
+	gap: 8px;							/* Espaço entre o ícone e o texto */
+	padding-left: 12px;					/* Menos espaço do lado do ícone */
 }
 
-/* Cada peça do alternador */
-.modo {
-	padding: 6px 18px;					/* Espaço interno */
-	border: 0;							/* Sem borda */
-	border-radius: 11px;				/* Cantos arredondados */
-	background: transparent;			/* Sem fundo (só o modo atual tem) */
-	color: rgb(255 255 255 / 0.7);		/* Branco apagado */
-	font: inherit;						/* Mesma fonte do resto da página */
-	font-size: 14px;					/* Tamanho do texto */
-	cursor: pointer;					/* Mãozinha ao passar o mouse */
+/* ---------- Texto: edição e leitura ---------- */
+/* Campo do texto: 17px, na largura toda; na edição, uma caixa com borda (a mesma dos campos) mostra onde se escreve; o texto fica no mesmo lugar da leitura */
+.texto-anotacao {
+	display: block;						/* Linha inteira */
+	box-sizing: border-box;				/* A borda e o espaço interno entram na largura */
+	width: calc(100% + 26px);			/* Um pouco mais larga que a coluna... */
+	min-height: 240px;					/* Altura mínima, para dar para tocar e escrever mesmo vazio */
+	margin: 0 -13px;					/* ...e puxada para fora: as letras ficam alinhadas com o nome */
+	padding: 12px;						/* Espaço interno (12 + 1 de borda = os 13 puxados) */
+	border: 1px solid var(--borda-campo);	/* Borda visível (3:1 ou mais) */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: var(--fundo);			/* Um pouco mais escuro que a página */
+	color: var(--texto);				/* Texto principal */
+	caret-color: var(--acento);			/* Cursor de digitação na cor de ação */
+	font: inherit;						/* Mesma fonte da página */
+	font-size: 17px;					/* Texto de leitura */
+	line-height: 28px;					/* Linhas bem espaçadas */
+	white-space: pre-wrap;				/* Mantém as quebras de linha e os espaços */
+	overflow-wrap: anywhere;			/* Quebra palavras e endereços muito compridos (o mesmo do espelho que mede a linha, no anotacao.js) */
+	resize: none;						/* Sem a alça de redimensionar */
+	overflow: hidden;					/* Sem barra de rolagem: o campo cresce com o texto (o JS ajusta a altura) */
 }
 
-/* Peça ao passar o mouse: texto mais forte */
-.modo:hover {
-	color: #fff;						/* Branco total */
+/* Texto em edição: borda de 2px na cor de ação (no lugar do contorno) */
+.texto-anotacao:focus {
+	outline: none;						/* Sem o contorno padrão... */
+	border-color: var(--acento);		/* ...a borda fica na cor de ação */
+	box-shadow: 0 0 0 1px var(--acento);	/* E mais grossa (2px no total), sem mudar o tamanho */
 }
 
-/* Peça do modo atual: fundo de vidro mais claro */
-.modo[aria-pressed="true"] {
-	background: rgb(255 255 255 / 0.22);	/* Branco translúcido */
-	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);	/* Contorno fino por dentro */
-	color: #fff;						/* Branco total */
-}
-
-/* Peça em foco pelo teclado: contorno bem visível */
-.modo:focus-visible {
-	outline: 2px solid rgb(255 255 255 / 0.85);	/* Contorno branco */
-	outline-offset: 2px;				/* Afastado da peça */
-}
-
-/* Telas de toque: as peças ganham altura de uns 44px para dar para tocar */
-@media (pointer: coarse) {
-	.modo {
-		min-height: 44px;				/* Altura mínima da área de toque */
-		padding: 0 22px;				/* Mais espaço dos lados */
-	}
-}
-
-/* Anotação formatada (Markdown): ocupa o lugar do campo de texto, com o mesmo tamanho de letra e o mesmo alinhamento; clicar nela abre a edição */
+/* Anotação formatada (Markdown): sem caixa em volta, com as letras no mesmo lugar do campo; tocar nela abre a edição naquela linha */
 .leitura {
-	box-sizing: border-box;				/* O espaço interno entra na largura */
-	width: calc(100% + 24px);			/* Um pouco mais larga que o cartão, como o campo (compensa a margem negativa) */
-	min-height: 240px;					/* Altura mínima, para dar para clicar mesmo com pouco texto */
-	margin: 0 -12px;					/* Puxa para fora para o texto ficar alinhado à esquerda */
-	padding: 8px 12px;					/* Espaço interno em volta do texto */
-	border-radius: 14px;				/* Cantos arredondados (aparecem ao passar o mouse) */
-	font-size: 18px;					/* Tamanho confortável para ler */
-	line-height: 1.65;					/* Linhas bem espaçadas */
+	min-height: 240px;					/* Altura mínima, para dar para tocar mesmo com pouco texto */
+	padding: 13px 0;					/* As letras ficam na mesma altura que no campo */
+	font-size: 17px;					/* Texto de leitura */
+	line-height: 28px;					/* Linhas bem espaçadas */
 	white-space: pre-wrap;				/* Mantém as quebras de linha e os espaços do texto, como no campo */
 	overflow-wrap: anywhere;			/* Quebra palavras e endereços muito compridos */
 	cursor: text;						/* Cursor de texto: dá a ideia de que dá para editar */
-	transition: background-color 0.15s;	/* Suaviza o destaque ao passar o mouse */
-}
-
-/* Leitura mais clara ao passar o mouse, como o campo de texto */
-.leitura:hover {
-	background: rgb(255 255 255 / 0.04);	/* Branco bem fraco */
 }
 
 /* O primeiro e o último elemento não deixam espaço sobrando em cima e embaixo */
@@ -291,14 +254,15 @@ body {
 /* Dica da anotação vazia, e aviso de texto grande demais */
 .leitura .vazio {
 	margin: 0;							/* Sem margem extra */
-	color: rgb(255 255 255 / 0.45);		/* Branco apagado, como o texto do campo vazio */
+	color: var(--texto-2);				/* Discreta, mas legível */
 }
 .leitura .aviso-md {
-	color: #ffd9a0;						/* Âmbar suave, como os outros avisos da página */
-	font-size: 14px;					/* Texto pequeno */
+	color: var(--aviso);				/* Âmbar, como os outros avisos */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
 }
 
-/* Parágrafos, listas, citações, linhas horizontais: espaço embaixo de cada um */
+/* Parágrafos, listas, citações e blocos: espaço embaixo de cada um */
 .leitura p,
 .leitura ul,
 .leitura ol,
@@ -319,20 +283,20 @@ body {
 	line-height: 1.25;					/* Altura da linha */
 }
 .leitura h2 {
-	font-size: 1.6em;					/* Maior título */
+	font-size: 1.5em;					/* Maior título */
 }
 .leitura h3 {
-	font-size: 1.38em;					/* Segundo título */
+	font-size: 1.3em;					/* Segundo título */
 }
 .leitura h4 {
-	font-size: 1.2em;					/* Terceiro título */
+	font-size: 1.15em;					/* Terceiro título */
 }
 .leitura h5 {
 	font-size: 1.05em;					/* Quarto título */
 }
 .leitura h6 {
 	font-size: 1em;						/* Quinto e sexto títulos */
-	color: rgb(255 255 255 / 0.75);		/* Um pouco mais apagado */
+	color: var(--texto-2);				/* Mais discreto */
 }
 
 /* Listas: recuo à esquerda, e listas dentro de listas com menos espaço */
@@ -349,65 +313,88 @@ body {
 	margin: 0.2em 0;					/* Menos espaço dentro de um item */
 }
 
-/* Tarefas: a caixinha ocupa o lugar do marcador e o texto das feitas fica riscado e apagado */
+/* Tarefas: a caixinha ocupa o lugar do marcador e o texto das feitas fica riscado e discreto */
 .leitura li.tarefa {
 	margin-left: -1.5em;				/* A caixinha fica no lugar do marcador da lista */
 	list-style: none;					/* Sem marcador */
 }
 .leitura li.tarefa > ul,
 .leitura li.tarefa > ol {
-	margin-left: 1.5em;					/* Lista dentro de uma tarefa continua recuada (a tarefa já puxou o recuo para a esquerda) */
+	margin-left: 1.5em;					/* Lista dentro de uma tarefa continua recuada */
 }
 .leitura .tarefa input {
 	width: 1.1em;						/* Tamanho da caixinha */
 	height: 1.1em;						/* Tamanho da caixinha */
-	font-size: inherit;					/* Campos de formulário não herdam o tamanho da letra: sem isto o "em" acima seria menor */
+	font-size: inherit;					/* Campos não herdam o tamanho da letra: sem isto o "em" acima seria menor */
 	margin: 0 0.5em 0 0;				/* Espaço entre a caixinha e o texto */
 	vertical-align: -0.1em;				/* Alinha com as letras */
-	accent-color: #fff;					/* Caixinha branca, sem cor, como o resto da página */
-	cursor: pointer;					/* Mãozinha ao passar o mouse */
+	accent-color: var(--acento);		/* Marcada na cor de ação */
+	cursor: pointer;					/* Mãozinha com o mouse */
 }
-/* Telas de toque: caixinha maior, para dar para tocar */
+/* Telas de toque: caixinha maior, no meio de uma área de toque de 44px; o texto fica ao lado e as linhas de baixo alinham com ele */
 @media (pointer: coarse) {
+	.leitura li.tarefa {
+		position: relative;				/* Referência da área de toque */
+		box-sizing: border-box;			/* O espaço interno entra na altura */
+		min-height: 44px;				/* Cabe a área de toque */
+		margin-top: 4px;				/* Espaço entre os alvos */
+		margin-bottom: 4px;				/* Espaço entre os alvos */
+		padding: 8px 0 8px 38px;		/* Lugar da caixinha; o texto (28px) fica no meio dos 44px */
+	}
+	.leitura li.tarefa > ul,
+	.leitura li.tarefa > ol {
+		margin-left: 0;					/* O recuo já vem do espaço da caixinha */
+	}
+	.leitura .tarefa-alvo {
+		position: absolute;				/* Ao lado do texto */
+		top: 0;							/* Na primeira linha */
+		left: -9px;						/* A caixinha (26px, no meio dos 44px) alinha com o texto da página */
+		display: flex;					/* Caixinha centralizada... */
+		align-items: center;			/* ...na altura... */
+		justify-content: center;		/* ...e na largura */
+		width: 44px;					/* Área de toque */
+		height: 44px;					/* Área de toque */
+		cursor: pointer;				/* Mãozinha com o mouse */
+	}
 	.leitura .tarefa input {
-		width: 1.5em;					/* Caixinha maior */
-		height: 1.5em;					/* Caixinha maior */
-		vertical-align: -0.3em;			/* Alinha com as letras */
+		width: 26px;					/* Caixinha maior */
+		height: 26px;					/* Caixinha maior */
+		margin: 0;						/* O espaço é da área de toque */
 	}
 }
 .leitura .tarefa.feita > .tarefa-texto {
-	color: rgb(255 255 255 / 0.6);		/* Texto apagado */
+	color: var(--texto-2);				/* Texto discreto */
 	text-decoration: line-through;		/* Texto riscado */
 }
 
-/* Citação: barra branca à esquerda e texto um pouco mais apagado */
+/* Citação: barra à esquerda e texto discreto */
 .leitura blockquote {
 	padding: 2px 0 2px 16px;			/* Espaço interno (mais à esquerda, depois da barra) */
-	border-left: 3px solid rgb(255 255 255 / 0.35);	/* Barra à esquerda */
-	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
+	border-left: 3px solid var(--borda-campo);	/* Barra à esquerda */
+	color: var(--texto-2);				/* Texto discreto */
 }
 
 /* Linha horizontal */
 .leitura hr {
 	margin: 1.2em 0;					/* Espaço em cima e embaixo */
 	border: 0;							/* Sem a borda padrão */
-	border-top: 1px solid rgb(255 255 255 / 0.25);	/* Só um fio no alto */
+	border-top: 1px solid var(--borda-campo);	/* Só um fio no alto */
 }
 
-/* Código: letra de máquina em fundo escuro (no meio do texto e em bloco) */
+/* Código: letra de máquina em fundo mais escuro (no meio do texto e em bloco) */
 .leitura code {
 	padding: 0.1em 0.35em;				/* Espaço interno */
 	border-radius: 6px;					/* Cantos arredondados */
-	background: rgb(255 255 255 / 0.12);	/* Fundo claro fraco */
+	background: var(--superficie-alta);	/* Fundo um pouco mais claro */
 	font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;	/* Letra de máquina */
 	font-size: 0.9em;					/* Um pouco menor que o texto */
 }
 .leitura pre {
-	overflow-x: auto;					/* Linhas largas rolam de lado em vez de estourar o cartão */
-	padding: 14px 16px;					/* Espaço interno */
-	border: 1px solid rgb(255 255 255 / 0.1);	/* Borda sutil */
-	border-radius: 14px;				/* Cantos arredondados */
-	background: rgb(0 0 0 / 0.35);		/* Fundo escuro translúcido */
+	overflow-x: auto;					/* Linhas largas rolam de lado (só o bloco, nunca a página) */
+	padding: 12px 16px;					/* Espaço interno */
+	border: 1px solid var(--linha);		/* Borda discreta */
+	border-radius: 12px;				/* Cantos arredondados */
+	background: var(--fundo);			/* Fundo mais escuro */
 	white-space: pre;					/* Mantém espaços e quebras exatamente como escritos */
 	overflow-wrap: normal;				/* Não quebra linhas compridas */
 }
@@ -419,28 +406,24 @@ body {
 	white-space: inherit;				/* Igual ao bloco */
 }
 
-/* Links: brancos e sublinhados */
+/* Links: na cor de ação e sublinhados (a cor não é a única pista) */
 .leitura a {
-	color: #fff;						/* Branco */
+	color: var(--acento);				/* Cor de ação */
 	text-decoration: underline;			/* Sublinhado */
-	text-decoration-color: rgb(255 255 255 / 0.55);	/* Sublinhado discreto */
 	text-underline-offset: 3px;			/* Afastado das letras */
 }
-.leitura a:hover {
-	text-decoration-color: #fff;		/* Sublinhado forte ao passar o mouse */
-}
 .leitura a:focus-visible {
-	outline: 2px solid rgb(255 255 255 / 0.85);	/* Contorno bem visível ao focar pelo teclado */
+	outline: 2px solid var(--acento);	/* Contorno bem visível ao focar pelo teclado */
 	outline-offset: 2px;				/* Afastado do texto */
 	border-radius: 4px;					/* Cantos arredondados */
 }
 
-/* Texto riscado: um pouco apagado */
+/* Texto riscado: discreto */
 .leitura del {
-	opacity: 0.65;						/* Meio apagado */
+	color: var(--texto-2);				/* Discreto */
 }
 
-/* Tabela: caixa que rola de lado se for larga, com linhas finas e cabeçalho mais claro */
+/* Tabela: caixa que rola de lado se for larga (só ela, nunca a página), com linhas finas e cabeçalho destacado */
 .leitura .tabela-md {
 	overflow-x: auto;					/* Tabela larga rola de lado */
 }
@@ -450,154 +433,98 @@ body {
 .leitura th,
 .leitura td {
 	padding: 6px 12px;					/* Espaço interno das células */
-	border: 1px solid rgb(255 255 255 / 0.2);	/* Linhas finas */
+	border: 1px solid var(--borda-campo);	/* Linhas visíveis */
 	text-align: left;					/* Alinhado à esquerda, a não ser que a coluna peça outro */
 	vertical-align: top;				/* Texto no alto da célula */
-	overflow-wrap: break-word;			/* Só quebra palavras que não cabem de jeito nenhum (a tabela larga rola de lado, em vez de espremer as colunas) */
+	overflow-wrap: break-word;			/* Só quebra palavras que não cabem de jeito nenhum */
 }
 .leitura th {
-	background: rgb(255 255 255 / 0.1);	/* Cabeçalho mais claro */
+	background: var(--superficie-alta);	/* Cabeçalho um pouco mais claro */
 	font-weight: 700;					/* Negrito */
 }
 
-/* Texto do aviso "não encontrada" */
-.texto {
-	margin: 0;							/* Sem margem extra */
-	font-size: 18px;					/* Tamanho confortável para ler */
-	line-height: 1.65;					/* Linhas bem espaçadas */
+/* ---------- Detalhes (janelinha do menu ⋯) ---------- */
+/* Lista de rótulos e valores, um embaixo do outro */
+.detalhes {
+	margin: 0;							/* Sem margem padrão */
+}
+.detalhes dt {
+	font-size: 14px;					/* Rótulo: texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	color: var(--texto-2);				/* Discreto */
+}
+.detalhes dd {
+	margin: 0 0 16px;					/* Espaço até o próximo rótulo */
+	font-size: 16px;					/* Valor: texto de lista */
+	line-height: 24px;					/* Altura da linha */
+	overflow-wrap: anywhere;			/* Nomes enormes também quebram */
+}
+.detalhes dd:last-child {
+	margin-bottom: 0;					/* O espaço até os botões é da janelinha */
 }
 
-/* Rodapé do cartão: botão de voltar à esquerda e de apagar à direita (se faltar espaço, um desce para a linha de baixo) */
-.rodape {
-	display: flex;						/* Botões lado a lado */
-	flex-wrap: wrap;					/* Em telas estreitas, quebra de linha */
-	justify-content: space-between;		/* Um em cada ponta */
-	align-items: center;				/* Alinha na altura */
-	gap: 12px;							/* Espaço entre os botões */
-	margin-top: 32px;					/* Separa o texto dos botões */
+/* ---------- Anotação não encontrada ---------- */
+.nao-encontrada-titulo {
+	margin: 0 0 8px;					/* Espaço embaixo */
+	font-size: 24px;					/* Como o nome da anotação */
+	line-height: 30px;					/* Altura da linha */
+}
+.nao-encontrada-texto {
+	margin: 0 0 24px;					/* Espaço até o botão */
+	font-size: 17px;					/* Texto de leitura */
+	line-height: 28px;					/* Altura da linha */
+	color: var(--texto-2);				/* Discreto */
 }
 
-/* ---------- Botão ---------- */
-/* Botão de voltar: vidro com texto branco, sem sublinhado e com mãozinha (como os botões do Universo) */
-.botao {
-	display: inline-block;				/* Link com tamanho de botão */
-	padding: 10px 18px;					/* Espaço interno */
-	border-radius: 16px;				/* Cantos arredondados */
-	color: #fff;						/* Texto branco */
-	text-decoration: none;				/* Sem sublinhado */
-	font-size: 15px;					/* Tamanho do texto */
-	cursor: pointer;					/* Mãozinha ao passar o mouse */
+/* ---------- Mouse ---------- */
+/* Só onde há mouse: um leve destaque ao passar por cima (nada depende disso) */
+@media (hover: hover) {
+	.botao-barra-texto:hover .botao-barra-pilula {
+		background: rgb(255 255 255 / 0.06);	/* Fundo um pouco mais claro */
+	}
+	.botao-barra-texto[data-modo="editar"]:hover .botao-barra-pilula {
+		background: var(--acento);		/* O "Concluir" continua preenchido */
+	}
 }
 
-/* Quando o botão é um <button> (e não um link): usa a fonte da página e o tamanho natural */
-button.botao {
-	font-family: inherit;				/* Mesma fonte do resto da página */
-	line-height: normal;				/* Altura de linha normal, como a dos links */
+/* ---------- Telas maiores ---------- */
+/* A partir de 300px cabe a palavra: "Editar" e "Concluir" escritos, sem o ícone */
+@media (min-width: 300px) {
+	.botao-barra-pilula {
+		padding: 0 12px;				/* Mais espaço dos lados */
+	}
+	.botao-barra-pilula .icone {
+		display: none;					/* Sem o ícone */
+	}
+	.botao-barra-rotulo {
+		position: static;				/* Volta ao fluxo... */
+		width: auto;					/* ...com o tamanho do texto */
+		height: auto;					/* ...com o tamanho do texto */
+		overflow: visible;				/* Tudo à mostra */
+		clip-path: none;				/* Visível */
+	}
 }
 
-/* Botão de ação perigosa (apagar): texto num tom de vermelho suave, para não passar despercebido */
-.botao.perigo {
-	color: #ffb4a8;						/* Vermelho claro */
-	border-color: rgb(255 140 120 / 0.35);	/* Borda com um toque de vermelho */
-}
-
-/* Botão de apagar um pouco mais forte ao passar o mouse ou focar com o teclado */
-.botao.perigo:hover,
-.botao.perigo:focus-visible {
-	background: linear-gradient(135deg, rgb(255 140 120 / 0.28), rgb(255 140 120 / 0.1));	/* Vidro avermelhado */
-}
-
-/* Botão mais claro ao passar o mouse ou focar com o teclado */
-.botao:hover,
-.botao:focus-visible {
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.1));	/* Vidro mais claro */
-}
-
-/* ---------- Janelinha de confirmação ---------- */
-/* Janelinha: vidro mais escuro (para ler bem), centralizada pelo navegador; sem espaço interno (o conteúdo tem o seu) */
-.dialogo {
-	box-sizing: border-box;				/* O espaço interno entra na largura */
-	width: calc(100% - 32px);			/* Quase a largura da tela, em telas estreitas */
-	max-width: 440px;					/* Largura máxima em telas largas */
-	padding: 0;							/* Sem espaço interno: quem tem é o conteúdo */
-	border-radius: 24px;				/* Cantos arredondados */
-	color: #fff;						/* Texto branco */
-	background: linear-gradient(135deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.05)), rgb(10 12 28 / 0.6);	/* Vidro com uma camada escura por baixo */
-	-webkit-backdrop-filter: blur(8px);	/* Desfoque do que está atrás (Safari) */
-	backdrop-filter: blur(8px);			/* Desfoque do que está atrás */
-}
-
-/* Fundo atrás da janelinha: escurece e desfoca a página */
-.dialogo::backdrop {
-	background: rgb(3 4 12 / 0.55);		/* Camada escura translúcida */
-	-webkit-backdrop-filter: blur(3px);	/* Desfoque (Safari) */
-	backdrop-filter: blur(3px);			/* Desfoque */
-}
-
-/* Conteúdo da janelinha: espaço interno */
-.dialogo-conteudo {
-	padding: 28px 28px 24px;			/* Espaço em volta */
-}
-
-/* Pergunta da janelinha */
-.dialogo-titulo {
-	margin: 0 0 12px;					/* Espaço embaixo */
-	font-size: 22px;					/* Tamanho do título */
-	line-height: 1.25;					/* Altura da linha */
-}
-
-/* Explicação da janelinha */
-.dialogo-texto {
-	margin: 0 0 24px;					/* Espaço embaixo */
-	font-size: 16px;					/* Tamanho do texto */
-	line-height: 1.5;					/* Altura da linha */
-	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
-}
-
-/* Nome da anotação dentro da explicação: negrito, no máximo 3 linhas (nomes enormes terminam em "…") */
-.dialogo-nome {
-	display: -webkit-box;				/* Caixa que permite cortar por número de linhas */
-	-webkit-box-orient: vertical;		/* Linhas empilhadas */
-	-webkit-line-clamp: 3;				/* No máximo 3 linhas */
-	line-clamp: 3;						/* O mesmo, no nome padrão da propriedade */
-	overflow: hidden;					/* O que passa é escondido, com "…" */
-	overflow-wrap: anywhere;			/* Quebra palavras muito compridas */
-	font-weight: 600;					/* Negrito */
-	color: #fff;						/* Branco forte */
-}
-
-/* Botões da janelinha: alinhados à direita */
-.dialogo-botoes {
-	display: flex;						/* Lado a lado */
-	flex-wrap: wrap;					/* Em telas muito estreitas, quebra de linha */
-	justify-content: flex-end;			/* Na direita */
-	gap: 12px;							/* Espaço entre os botões */
-}
-
-/* ---------- Telas estreitas e compatibilidade ---------- */
-/* Em telas estreitas o cartão usa menos espaço interno e o nome fica um pouco menor */
-@media (max-width: 600px) {
+/* Telas largas (a partir de 840px, a mesma largura do js/arvore.js): as pastas e notas ficam fixas à esquerda e o texto fica numa coluna de até 720px, com o céu nas margens */
+@media (min-width: 840px) {
+	body {
+		background: var(--fundo);		/* Cor do espaço, atrás do céu */
+	}
+	#fundo-cadastro {
+		display: block;					/* O céu aparece nas margens */
+	}
 	.pagina {
-		padding: 16px 12px 48px;		/* Menos espaço em volta */
+		margin-left: calc(300px + env(safe-area-inset-left));	/* Espaço da barra lateral (css/arvore.css) */
 	}
 	.anotacao {
-		padding: 24px 20px;				/* Menos espaço interno */
-		border-radius: 22px;			/* Cantos um pouco menores */
+		max-width: 800px;				/* 720px de texto e 40px de cada lado */
+		min-height: calc(100vh - var(--altura-barra));	/* A coluna vai até embaixo, mesmo com pouco texto */
+		margin: 0 auto;					/* No meio do espaço que sobra */
+		padding: 32px 40px 64px;		/* Espaço em volta do texto */
+		background: var(--superficie);	/* Coluna sólida sobre o céu */
 	}
-	.nome,
-	.campo-nome {
-		font-size: 26px;				/* Nome menor */
-	}
-	.texto,
-	.campo-texto,
-	.leitura {
-		font-size: 17px;				/* Texto um pouco menor (16px ou mais evita o zoom automático do celular ao tocar no campo) */
-	}
-}
-
-/* Plano B: se o navegador não suportar o desfoque, o vidro fica mais escuro para continuar legível */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.vidro {
-		background: rgb(20 15 50 / 0.7);	/* Fundo escuro e translúcido */
+	.nome-anotacao {
+		font-size: 32px;				/* Nome maior */
+		line-height: 40px;				/* Altura da linha */
 	}
 }

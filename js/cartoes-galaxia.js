@@ -1,23 +1,25 @@
-/* Cartões fixos da tela da galáxia: um cartão de vidro com o nome e a quantidade de anotações de cada sistema, ligado a ele por uma reta fina; os cartões e as retas acompanham os sistemas (que giram com a galáxia) e procuram sempre um lugar que não cubra nenhum sistema nem outro cartão (usa util.js, cartoes.js, sistemas.js e giro-galaxias.js) */
+/* Cartões fixos da tela da galáxia: um cartão com o nome e a quantidade de anotações de cada sistema, ligado a ele por uma reta fina; os cartões e as retas acompanham os sistemas (que giram com a galáxia) e procuram sempre um lugar que não cubra nenhum sistema nem outro cartão (usa util.js, cartoes.js, sistemas.js e giro-galaxias.js) */
 
 /* ---------- Elementos e constantes ---------- */
 const camadaCartoesGalaxia = document.querySelector("#cartoes-galaxia");	// <div> onde ficam os cartões e as retas da tela da galáxia
 const CG_COMPRIMENTOS = [18, 34, 56, 84];								// Comprimentos da reta (em pixels, da borda do desenho do sistema até o cartão) que o cartão tenta, do mais curto ao mais longo
+const CG_COMPRIMENTOS_NO_CELULAR = [18, 34, 56, 84, 120, 160];			// O mesmo no celular: sobra espaço em volta da galáxia (em cima e embaixo, em pé; dos lados, deitado), e as retas mais longas levam os cartões até lá
 const CG_DIRECOES = 16;													// Em quantas direções, em volta do sistema, o cartão tenta se encaixar (a primeira é logo embaixo do sistema)
 const CG_RAIO_DA_COROA = 11;											// Raio (em unidades da miniatura) da estrela com o brilho forte em volta, que nenhum cartão cobre
 const CG_FOLGA_SISTEMA = 10;											// Distância mínima (em pixels) entre um cartão e o desenho de qualquer sistema
-const CG_FOLGA_CARTOES = 6;												// Distância mínima (em pixels) entre dois cartões
-const CG_FOLGA_OBSTACULO = 8;											// Distância mínima (em pixels) entre um cartão e o título, os botões ou o aviso
+const CG_FOLGA_CARTOES = 8;												// Distância mínima (em pixels) entre dois cartões (o espaço que separa dois alvos de toque)
+const CG_FOLGA_OBSTACULO = 8;											// Distância mínima (em pixels) entre um cartão e a barra do topo ou o aviso
 const CG_MARGEM_PALCO = 6;												// Distância mínima (em pixels) entre um cartão e a borda do palco
 const CG_TEMPO_DO_DESLIZE = 0.3;										// Tempo (em segundos) que o cartão leva para quase chegar a um lugar novo (quanto maior, mais suave)
 const CG_INTERVALO_DA_REVISAO = 150;									// De quantos em quantos milissegundos os cartões conferem se ainda estão bem colocados
-const CG_SISTEMAS_PARA_COMPACTAR = 13;									// A partir de quantos sistemas os cartões ficam menores (galáxia cheia: sobra mais espaço entre os sistemas)
+const CG_SISTEMAS_PARA_COMPACTAR = 13;									// A partir de quantos sistemas os cartões mostram só o nome (galáxia cheia: sobra mais espaço entre os sistemas)
+const CG_AREA_POR_CARTAO = 22000;										// O mesmo quando o mapa é pequeno: com menos pixels quadrados que isto para cada sistema, os cartões também mostram só o nome
 const CG_VARREDURAS = 4;												// Quantas vezes, no primeiro desenho, cada cartão reconsidera o seu lugar depois de todos terem escolhido
 const CG_VANTAGEM_DO_LUGAR_ATUAL = 30;									// Quanto um lugar novo precisa ser melhor que o atual para o cartão trocar (evita idas e vindas)
 const CG_LIMITE_DO_PROBLEMA = 1000;										// Custo a partir do qual o lugar atual de um cartão é considerado ruim (sobreposição ou reta atravessando outro cartão)
 const CG_CUSTO_SISTEMA = 4000;											// Custo de o cartão cobrir o desenho de um sistema
 const CG_CUSTO_CARTAO = 3000;											// Custo de o cartão ficar sobre outro cartão
-const CG_CUSTO_OBSTACULO = 2500;										// Custo de o cartão ficar sobre o título, os botões ou o aviso
+const CG_CUSTO_OBSTACULO = 6000;										// Custo de o cartão ficar sobre a barra do topo ou o aviso (o maior de todos: ali ele não pode ser lido nem tocado)
 const CG_CUSTO_FORA = 40;												// Custo, por pixel, de o cartão sair do palco
 const CG_CUSTO_RETA_CARTAO = 1500;										// Custo de a reta atravessar outro cartão
 const CG_CUSTO_RETA_SISTEMA = 300;										// Custo de a reta atravessar o desenho de outro sistema
@@ -28,7 +30,7 @@ const CG_CUSTO_COMPRIMENTO = 9;											// Custo de cada degrau a mais no comp
 /* ---------- Estado ---------- */
 const retasDaGalaxia = elementoSvg("svg", { class: "retas-galaxia", "aria-hidden": "true" });	// <svg> que cobre a janela e guarda as retas (as medidas dele são pixels da janela)
 let cartoesDaGalaxia = [];												// Um registro por sistema desenhado: o cartão, a reta, as medidas e o lugar escolhido
-let medidaDoPalco = null;												// Última medida do palco e dos obstáculos: { esquerda, topo, ppu, largura, altura, obstaculos } (null: ainda não mediu)
+let medidaDoPalco = null;												// Última medida do palco e dos obstáculos: { esquerda, topo, ppu, largura, altura, x0, y0, x1, y1, obstaculos } (null: ainda não mediu)
 let cartoesPrecisamEscolher = true;										// Verdadeiro quando todos os cartões precisam escolher o lugar do zero (cartões novos ou janela com outro tamanho)
 let horaDaUltimaRevisao = 0;											// Hora da última conferência dos lugares dos cartões
 let horaDoUltimoDesenho = 0;											// Hora do último desenho dos cartões (serve para medir o tempo do deslize)
@@ -162,20 +164,29 @@ function cgEntradaNoRetangulo(cx, cy, px, py, r) {
 }
 
 /* ---------- Medidas ---------- */
-// Função que mede o palco, os obstáculos fixos (título, botões e aviso) e os cartões; os cartões precisam estar à mostra para terem tamanho
+// Função que mede o palco, os obstáculos fixos (barra do topo e aviso) e os cartões; os cartões precisam estar à mostra para terem tamanho
 function cgMedir() {
 	const palco = medirPalco();											// Onde o palco está na janela e quantos pixels vale cada unidade do mapa (função do cartoes.js)
 	const ppu = palco.pixelPorUnidade;									// Pixels por unidade do mapa
 	const obstaculos = [];												// Retângulos onde nenhum cartão deve ficar (em pixels do palco)
-	// O título, o grupo de botões e o aviso ficam presos à janela, por cima do palco
-	[document.querySelector("#titulo-galaxia"), document.querySelector("#acoes"), avisoSistemas].forEach(function (elemento) {
+	// A barra do topo, a lista (em tela larga, ao lado do mapa) e o aviso ficam presos à janela, por cima dos cartões (um cartão perto da borda do palco poderia ficar debaixo deles)
+	[document.querySelector("#barra"), document.querySelector("#lista"), avisoSistemas].forEach(function (elemento) {
 		if (!elemento || elemento.hidden) return;						// Elemento que não existe ou está escondido: não atrapalha
 		const caixa = elemento.getBoundingClientRect();					// Onde ele está na janela
 		if (caixa.width === 0 || caixa.height === 0) return;			// Sem tamanho: não atrapalha
 		obstaculos.push({ x0: caixa.left - palco.esquerda, y0: caixa.top - palco.topo, x1: caixa.right - palco.esquerda, y1: caixa.bottom - palco.topo });	// Guarda o retângulo em pixels do palco
 	});
-	medidaDoPalco = { esquerda: palco.esquerda, topo: palco.topo, ppu: ppu, largura: LARGURA_MAPA * ppu, altura: ALTURA_MAPA * ppu, obstaculos: obstaculos };	// Guarda as medidas (LARGURA_MAPA e ALTURA_MAPA vêm do espiral.js)
-	const escala = ESCALA_MINIATURA * ppu;								// Pixels por unidade da miniatura (o sistema é desenhado ampliado, ver sistemas.js)
+	medidaDoPalco = { esquerda: palco.esquerda, topo: palco.topo, ppu: ppu, largura: formatoDoMapa.largura * ppu, altura: formatoDoMapa.altura * ppu, obstaculos: obstaculos };	// Guarda as medidas (formatoDoMapa vem do espiral.js)
+	// Até onde os cartões podem ir, em pixels do palco (função do cartoes.js)
+	const area = areaDosCartoes(avisoSistemas);							// Parte da janela onde eles podem ficar
+	medidaDoPalco.x0 = area.esquerda - palco.esquerda + CG_MARGEM_PALCO;	// Limite à esquerda, já com a margem
+	medidaDoPalco.x1 = area.direita - palco.esquerda - CG_MARGEM_PALCO;	// Limite à direita
+	medidaDoPalco.y0 = area.topo - palco.topo + CG_MARGEM_PALCO;		// Limite em cima
+	medidaDoPalco.y1 = area.baixo - palco.topo - CG_MARGEM_PALCO;		// Limite embaixo
+	// Galáxia cheia para o tamanho do mapa: o CSS deixa os cartões menores, só com o nome (antes de medir cada um)
+	const areaPorCartao = medidaDoPalco.largura * medidaDoPalco.altura / Math.max(1, cartoesDaGalaxia.length);	// Quanto do mapa cabe a cada cartão
+	camadaCartoesGalaxia.classList.toggle("compacta", cartoesDaGalaxia.length >= CG_SISTEMAS_PARA_COMPACTAR || areaPorCartao < CG_AREA_POR_CARTAO);	// Liga ou desliga a classe
+	const escala = escalaDaMiniatura() * ppu;							// Pixels por unidade da miniatura (o sistema é desenhado ampliado, ver sistemas.js)
 	// Cada cartão: o tamanho dele e o desenho do sistema, em pixels
 	cartoesDaGalaxia.forEach(function (c) {
 		c.w = c.cartao.offsetWidth;										// Largura do cartão
@@ -212,6 +223,7 @@ function cgLerPosicoes() {
 // Função que lista os lugares que um cartão tenta, do preferido (embaixo do sistema) ao menos preferido; cada lugar é { dx, dy, extra }: o deslocamento do centro do cartão em relação ao centro do sistema e o custo da preferência
 function cgCandidatos(c) {
 	const lista = [];													// Lugares possíveis
+	const comprimentos = doisPaineis.matches ? CG_COMPRIMENTOS : CG_COMPRIMENTOS_NO_CELULAR;	// Comprimentos de reta (doisPaineis vem do lista.js: verdadeiro em tela larga)
 	// Cada direção: 0 é "para baixo" e as seguintes se afastam dela, alternando um lado e o outro
 	for (let i = 0; i < CG_DIRECOES; i++) {
 		const passo = Math.ceil(i / 2);									// Quantos passos esta direção se afasta de "para baixo" (0, 1, 1, 2, 2, 3...)
@@ -222,10 +234,10 @@ function cgCandidatos(c) {
 		const meio = Math.abs(ux) * c.w / 2 + Math.abs(uy) * c.h / 2;	// Quanto o cartão se estende, a partir do centro dele, nessa direção
 		const alcance = cgAlcance(c, ux, uy);							// Até onde vai o desenho do sistema nessa direção
 		// Cada comprimento de reta: do mais curto ao mais longo
-		for (let g = 0; g < CG_COMPRIMENTOS.length; g++) {
-			const distancia = alcance + CG_COMPRIMENTOS[g] + meio;		// Distância do centro do sistema ao centro do cartão
-			const x = cgLimitar(c.cx + ux * distancia, CG_MARGEM_PALCO + c.w / 2, medidaDoPalco.largura - CG_MARGEM_PALCO - c.w / 2);	// Centro do cartão (horizontal), sem sair do palco
-			const y = cgLimitar(c.cy + uy * distancia, CG_MARGEM_PALCO + c.h / 2, medidaDoPalco.altura - CG_MARGEM_PALCO - c.h / 2);	// Centro do cartão (vertical), sem sair do palco
+		for (let g = 0; g < comprimentos.length; g++) {
+			const distancia = alcance + comprimentos[g] + meio;			// Distância do centro do sistema ao centro do cartão
+			const x = cgLimitar(c.cx + ux * distancia, medidaDoPalco.x0 + c.w / 2, medidaDoPalco.x1 - c.w / 2);	// Centro do cartão (horizontal), sem passar dos limites
+			const y = cgLimitar(c.cy + uy * distancia, medidaDoPalco.y0 + c.h / 2, medidaDoPalco.y1 - c.h / 2);	// Centro do cartão (vertical), sem passar dos limites
 			lista.push({ dx: x - c.cx, dy: y - c.cy, extra: CG_CUSTO_DIRECAO * passo + CG_CUSTO_COMPRIMENTO * g });	// Guarda o lugar e o quanto ele é menos preferido
 		}
 	}
@@ -238,8 +250,8 @@ function cgCusto(c, dx, dy) {
 	const palco = medidaDoPalco;										// Medidas do palco
 	const fimX = c.cx + dx;												// Ponto onde a reta deste cartão termina (horizontal)
 	const fimY = c.cy + dy;												// Ponto onde a reta deste cartão termina (vertical)
-	let custo = CG_CUSTO_FORA * (Math.max(0, CG_MARGEM_PALCO - r.x0) + Math.max(0, r.x1 - (palco.largura - CG_MARGEM_PALCO)) + Math.max(0, CG_MARGEM_PALCO - r.y0) + Math.max(0, r.y1 - (palco.altura - CG_MARGEM_PALCO)));	// Começa com o quanto o cartão passa das bordas do palco
-	// Ficar sobre o título, os botões ou o aviso
+	let custo = CG_CUSTO_FORA * (Math.max(0, palco.x0 - r.x0) + Math.max(0, r.x1 - palco.x1) + Math.max(0, palco.y0 - r.y0) + Math.max(0, r.y1 - palco.y1));	// Começa com o quanto o cartão passa dos limites
+	// Ficar sobre a barra do topo ou o aviso
 	for (const o of palco.obstaculos) {
 		if (cgSeCruzam(r, o, CG_FOLGA_OBSTACULO)) custo += CG_CUSTO_OBSTACULO;	// O cartão toca este obstáculo
 	}
@@ -308,6 +320,8 @@ function cgRevisar() {
 		const melhor = cgEscolherLugar(c);								// Melhor lugar possível agora
 		if (melhor.custo < custo + c.extra) cgAdotar(c, melhor);		// Achou algo melhor: troca
 	});
+	// No celular, um cartão bem colocado fica onde está: mudar de lugar sem precisar só atrapalha quem vai tocar nele
+	if (!doisPaineis.matches) return;
 	// Um cartão por revisão (em rodízio) confere se existe um lugar bem melhor, mesmo sem problema
 	const c = cartoesDaGalaxia[proximoARevisar % cartoesDaGalaxia.length];	// Cartão da vez
 	proximoARevisar++;													// Na próxima revisão é a vez do seguinte
@@ -375,7 +389,7 @@ function cgAgendarDeslize() {
 }
 
 /* ---------- Funções chamadas pelos outros arquivos ---------- */
-// Função que cria, para cada sistema desenhado, o cartão de vidro e a reta que o liga a ele (chamada pelo sistemas.js depois de desenhar os sistemas)
+// Função que cria, para cada sistema desenhado, o cartão e a reta que o liga a ele (chamada pelo sistemas.js depois de desenhar os sistemas)
 function montarCartoesDaGalaxia() {
 	cartoesDaGalaxia = [];												// Esquece os cartões antigos
 	medidaDoPalco = null;												// As medidas antigas não valem mais
@@ -396,7 +410,6 @@ function montarCartoesDaGalaxia() {
 		camadaCartoesGalaxia.appendChild(cartao);						// Coloca o cartão na camada
 		cartoesDaGalaxia.push({ id: id, link: link, cartao: cartao, reta: reta, w: 0, h: 0, cx: 0, cy: 0, a: 1, b: 1, ang: 0, cos: 1, sen: 0, rc: 0, alvo: null, atual: { dx: 0, dy: 0 }, extra: 0, posicao: "" });	// Guarda tudo (as medidas e o lugar são preenchidos quando a tela da galáxia aparece)
 	});
-	camadaCartoesGalaxia.classList.toggle("compacta", cartoesDaGalaxia.length >= CG_SISTEMAS_PARA_COMPACTAR);	// Galáxia cheia: o CSS deixa os cartões menores (a classe vale antes da primeira medida, que só acontece quando a tela aparece)
 }
 
 // Função chamada a cada quadro do giro e sempre que a tela da galáxia aparece: põe os cartões e as retas nos lugares certos para a posição de agora dos sistemas
@@ -421,16 +434,9 @@ function atualizarCartoesDaGalaxia() {
 	if (cgDesenhar(agora)) cgAgendarDeslize();							// Desenha e, se algum cartão ainda desliza, garante os quadros que faltam
 }
 
-// Função que acerta os cartões quando a janela muda de tamanho (mede e escolhe tudo de novo) ou quando o palco é arrastado de lado em celular em pé ("soRolagem": só acompanha o palco, sem escolher de novo)
-function reposicionarCartoesDaGalaxia(soRolagem) {
+// Função que acerta os cartões quando a janela muda de tamanho: mede e escolhe tudo de novo
+function reposicionarCartoesDaGalaxia() {
 	if (cartoesDaGalaxia.length === 0) return;							// Sem cartões: nada a fazer
-	if (soRolagem && medidaDoPalco) {
-		const palco = medirPalco();										// Onde o palco está agora (função do cartoes.js)
-		medidaDoPalco.esquerda = palco.esquerda;						// Novo canto do palco (horizontal)
-		medidaDoPalco.topo = palco.topo;								// Novo canto do palco (vertical)
-		if (!textosGalaxia.hidden) cgDesenhar(performance.now());		// Os cartões acompanham o palco
-		return;															// Nada mais a fazer
-	}
 	medidaDoPalco = null;												// As medidas antigas não valem mais
 	cartoesPrecisamEscolher = true;										// Todos escolhem o lugar de novo
 	atualizarCartoesDaGalaxia();										// Mede e escolhe agora (se a tela da galáxia estiver à mostra; senão, na próxima vez que ela aparecer)

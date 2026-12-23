@@ -1,6 +1,7 @@
 /* Página de backup: exporta os dados num .json (backup leve) ou num .zip com os arquivos anexados (backup completo), importa de outro aparelho juntando pelo id e mostra o espaço usado (usa dados.js, arquivos.js e zip.js) */
 
 /* ---------- Elementos e constantes ---------- */
+const botaoVoltar = document.querySelector("#voltar");							// Seta da barra do topo
 const resumoLocal = document.querySelector("#resumo-local");					// <p> com a quantidade de itens deste aparelho
 const botaoExportar = document.querySelector("#botao-exportar");				// Botão "Baixar backup leve"
 const botaoExportarCompleto = document.querySelector("#botao-exportar-completo");	// Botão "Preparar backup completo"
@@ -8,7 +9,8 @@ const caixaBackupPronto = document.querySelector("#backup-pronto");				// Caixa 
 const textoBackupPronto = document.querySelector("#texto-backup-pronto");		// Frase com o nome e o tamanho do backup pronto
 const linkBaixarCompleto = document.querySelector("#link-baixar-completo");		// Link "Baixar" do backup completo
 const botaoCompartilharCompleto = document.querySelector("#botao-compartilhar-completo");	// Botão "Compartilhar" do backup completo (só onde o aparelho permite)
-const mensagemExportar = document.querySelector("#mensagem-exportar");			// Resultado da exportação
+const mensagemLeve = document.querySelector("#mensagem-leve");					// Resultado do backup leve
+const mensagemExportar = document.querySelector("#mensagem-exportar");			// Andamento e problemas do backup completo
 const campoArquivo = document.querySelector("#arquivo");						// <input type="file"> (invisível)
 const mensagemImportar = document.querySelector("#mensagem-importar");			// Resultado da leitura e da importação
 const caixaPrevia = document.querySelector("#previa");							// Caixa com o resumo do que a importação fará
@@ -43,6 +45,27 @@ let nomeDoArquivoPendente = "";													// Nome do arquivo escolhido (para m
 let zipPendente = null;															// Quando o arquivo escolhido é um .zip: { arquivo, indice } (null para .json)
 let enderecoDoBackupPronto = null;												// Endereço temporário do backup completo pronto
 let backupParaCompartilhar = null;												// O backup completo pronto, para o "Compartilhar" (File)
+
+/* ---------- Voltar ---------- */
+// Função que diz se esta página foi aberta a partir da tela do Universo (que também mostra as galáxias e os sistemas)
+function veioDoUniverso() {
+	// Sem página anterior, o endereço dela é vazio e o "new URL" recusa
+	try {
+		const origem = new URL(document.referrer);								// Página anterior
+		const universo = new URL("index.html", location.href);					// Endereço do Universo
+		return origem.origin === universo.origin && (origem.pathname === universo.pathname || origem.pathname === new URL("./", location.href).pathname);	// Mesmo site e mesma página (com ou sem o "index.html" escrito)
+	} catch (erro) {
+		return false;															// Aberta direto (por um favorito, por exemplo)
+	}
+}
+
+// Clique na seta: volta para a tela de onde a pessoa veio (a galáxia ou o sistema continuam abertos); sem ela, o link abre o Universo
+botaoVoltar.addEventListener("click", function (evento) {						// Evento de clique
+	if (evento.button !== 0 || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.metaKey) return;	// Clique especial: o navegador abre o link do jeito dele
+	if (!veioDoUniverso() || history.length < 2) return;						// Não há para onde voltar: segue o link
+	evento.preventDefault();													// Não abre o link...
+	history.back();																// ...volta no histórico (o mesmo que o voltar do Android)
+});
 
 /* ---------- Mensagens ---------- */
 // Função que escreve uma mensagem num lugar; "aviso" true deixa a mensagem destacada (algo deu errado)
@@ -101,7 +124,7 @@ function baixarBackup() {
 	const dados = carregar();													// Tudo o que está salvo
 	// Sem nada salvo, não há o que exportar
 	if (!haAlgoParaExportar(dados)) {
-		escreverMensagem(mensagemExportar, "Ainda não há nada para exportar.", true);	// Avisa
+		escreverMensagem(mensagemLeve, "Ainda não há nada para exportar.", true);	// Avisa
 		return;																	// Nada a fazer
 	}
 	const texto = JSON.stringify(montarArquivoDeBackup(dados), null, 2);		// Conteúdo do arquivo, com recuo de 2 espaços para ficar legível
@@ -115,7 +138,7 @@ function baixarBackup() {
 	link.remove();																// Tira o link da página
 	setTimeout(function () { URL.revokeObjectURL(endereco); }, 1000);			// Depois de um instante, libera o arquivo temporário da memória
 	const deFora = dados.arquivos.length > 0 ? " " + contar(dados.arquivos.length, "arquivo anexado ficou", "arquivos anexados ficaram") + " de fora: para levá-los, use o backup completo." : "";	// Lembrete dos arquivos
-	escreverMensagem(mensagemExportar, "Backup leve baixado: " + link.download + "." + deFora, false);	// Avisa que deu certo
+	escreverMensagem(mensagemLeve, "Backup leve baixado: " + link.download + "." + deFora, false);	// Avisa que deu certo
 }
 
 // Função que esconde a caixa do backup completo pronto e solta o arquivo da memória
@@ -137,7 +160,9 @@ async function prepararBackupCompleto() {
 		return;																	// Para aqui
 	}
 	limparBackupPronto();														// Esquece o backup preparado antes
+	const rotulo = botaoExportarCompleto.textContent;							// Texto do botão, para devolver no fim
 	botaoExportarCompleto.disabled = true;										// Evita preparar dois ao mesmo tempo
+	botaoExportarCompleto.textContent = "Preparando…";							// O próprio botão mostra que está trabalhando
 	escreverMensagem(mensagemExportar, "Preparando o backup completo…", false);	// Progresso
 	// Ler os arquivos e montar o .zip pode falhar (armazenamento indisponível, backup grande demais)
 	try {
@@ -180,9 +205,12 @@ async function prepararBackupCompleto() {
 		textoBackupPronto.textContent = "Pronto: " + nome + " (" + formatarTamanho(zip.size) + ")." + (faltando > 0 ? " " + contar(faltando, "arquivo não está", "arquivos não estão") + " neste aparelho e " + (faltando === 1 ? "ficou" : "ficaram") + " de fora." : "");	// Nome, tamanho e o que ficou de fora
 		caixaBackupPronto.hidden = false;										// Mostra a caixa
 		escreverMensagem(mensagemExportar, "", false);							// Sem mensagem de progresso
+		if (document.activeElement === document.body || document.activeElement === botaoExportarCompleto) linkBaixarCompleto.focus();	// O foco vai para o próximo passo, "Baixar" (os leitores de tela leem o nome e o tamanho), se a pessoa não foi para outro lugar enquanto esperava
+		caixaBackupPronto.scrollIntoView({ block: "nearest" });					// E a caixa inteira fica à vista
 	} catch (erro) {
 		escreverMensagem(mensagemExportar, erro.message || "Não foi possível preparar o backup completo.", true);	// Avisa o problema
 	} finally {
+		botaoExportarCompleto.textContent = rotulo;								// Devolve o texto
 		botaoExportarCompleto.disabled = false;									// Libera o botão
 	}
 }
@@ -498,7 +526,7 @@ function mostrarPrevia(plano, conteudos, backup) {
 	// Itens que não podem entrar porque falta o lugar deles (a galáxia, o sistema, a anotação ou a pasta)
 	const semOrigem = plano.sistemas.semOrigem + plano.planetas.semOrigem + plano.pastas.semOrigem + plano.notas.semOrigem + plano.arquivos.semOrigem;	// Total de itens sem origem
 	previaIgnorados.hidden = semOrigem === 0;									// Só aparece se houver
-	if (semOrigem > 0) previaIgnorados.textContent = contar(semOrigem, "item será ignorado", "itens serão ignorados") + ", porque o lugar deles (galáxia, sistema, anotação ou pasta) não está no arquivo nem neste aparelho.";	// Texto do aviso
+	if (semOrigem > 0) previaIgnorados.textContent = contar(semOrigem, "item será ignorado", "itens serão ignorados") + ", porque o lugar " + (semOrigem === 1 ? "dele" : "deles") + " (galáxia, sistema, anotação ou pasta) não está no arquivo nem neste aparelho.";	// Texto do aviso
 
 	// O conteúdo dos arquivos: o que vem do .zip e o que fica faltando
 	const frases = [];															// Pedaços do aviso
@@ -532,6 +560,13 @@ function mostrarPrevia(plano, conteudos, backup) {
 	botaoAplicarImportacao.hidden = !planoTemMudancas(plano, conteudos);		// Sem mudanças, não há o que aplicar
 	botaoAplicarImportacao.disabled = false;									// Botão pronto para uso
 	caixaPrevia.hidden = false;													// Mostra a caixa
+	caixaPrevia.scrollIntoView({ block: "nearest" });							// Traz o resumo para a vista (no celular ele aparece embaixo da parte visível)
+}
+
+// Função que devolve o foco ao campo de arquivo depois que a caixa do resumo some (o botão que tinha o foco sumiu com ela) e deixa a mensagem à vista
+function voltarAoCampoDeArquivo() {
+	campoArquivo.focus({ preventScroll: true });								// Foco no "Escolher arquivo"
+	mensagemImportar.scrollIntoView({ block: "nearest" });						// Mensagem à vista
 }
 
 // Função que lê o arquivo escolhido (.json ou .zip) e devolve o texto do .json; para um .zip, guarda também o índice em zipPendente; lança erro com a frase do problema
@@ -582,6 +617,7 @@ async function aplicarImportacao() {
 	const backup = backupPendente;												// O conteúdo validado
 	const zip = zipPendente;													// O .zip (ou null)
 	botaoAplicarImportacao.disabled = true;										// Evita clique duplo
+	botaoAplicarImportacao.textContent = "Importando…";							// O próprio botão mostra que está trabalhando
 	botaoCancelarImportacao.disabled = true;									// Não dá para cancelar no meio
 	// 1. Primeiro o conteúdo dos arquivos (assim nenhuma ficha nova fica sem conteúdo se tudo der certo)
 	const conteudos = await calcularConteudos(calcularImportacao(carregar(), backup), backup, zip);	// O que trazer, com os dados de agora
@@ -593,6 +629,7 @@ async function aplicarImportacao() {
 	numerarVagas(dados);														// Dá vaga às anotações que vieram sem ela ou com vaga repetida (função do dados.js)
 	repararPastasENotas(dados);													// Acerta o lugar das pastas, notas e arquivos (juntar dois aparelhos pode formar um ciclo de pastas; função do dados.js)
 	botaoCancelarImportacao.disabled = false;									// Libera o "Cancelar"
+	botaoAplicarImportacao.textContent = "Aplicar importação";					// Devolve o texto do botão
 	// O localStorage pode recusar a gravação (por exemplo, se estiver cheio); como é uma gravação só, nada fica pela metade (o conteúdo já trazido, sem ficha, é apagado pela faxina)
 	try {
 		salvar(dados);															// Grava tudo de uma vez (função do dados.js)
@@ -612,6 +649,7 @@ async function aplicarImportacao() {
 	const um = trazidos.falhas === 1;											// Um arquivo só (singular) ou vários (plural)
 	const problema = trazidos.falhas > 0 ? " " + contar(trazidos.falhas, "arquivo não pôde ser trazido", "arquivos não puderam ser trazidos") + (trazidos.semEspaco ? " por falta de espaço neste aparelho." : (um ? " (danificado ou em outro formato)." : " (danificados ou em outro formato).")) : "";	// O que deu errado com os arquivos
 	escreverMensagem(mensagemImportar, "Importação concluída: " + (resumo.length > 0 ? resumo.join("; ") : "nada mudou") + "." + problema, trazidos.falhas > 0);	// Mensagem final
+	voltarAoCampoDeArquivo();													// Foco e mensagem
 	pedirProtecaoDosDados();													// Agora há mais coisa guardada: pede ao navegador para não apagar (função do arquivos.js; não espera)
 }
 
@@ -620,6 +658,7 @@ botaoAplicarImportacao.addEventListener("click", aplicarImportacao);			// Clique
 botaoCancelarImportacao.addEventListener("click", function () {					// Clique em "Cancelar"
 	limparPrevia();																// Esquece o arquivo
 	escreverMensagem(mensagemImportar, "Importação cancelada. Nada foi alterado.", false);	// Avisa
+	voltarAoCampoDeArquivo();													// Foco e mensagem
 });
 
 /* ---------- Espaço e proteção ---------- */

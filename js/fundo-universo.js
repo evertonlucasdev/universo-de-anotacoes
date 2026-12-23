@@ -2,7 +2,7 @@
 
 /* ---------- Elementos e constantes ---------- */
 const canvasUniverso = document.querySelector("#fundo-universo");	// <canvas> que cobre a janela inteira, atrás de tudo
-const palcoUniverso = document.querySelector("#palco");			// Palco 16:10: serve para saber onde o mapa de 1600 x 1000 está na janela
+const palcoUniverso = document.querySelector("#palco");			// Palco: serve para saber onde o mapa está na janela
 const PASSO_TEIA = 5;												// Cada ponto do campo da teia vale 5 pixels da janela
 const SEMENTE_UNIVERSO = 20261212;									// Semente fixa: estrelas, galáxias distantes e teia distante são sempre iguais
 
@@ -18,11 +18,12 @@ const CORES_LARANJA = [[255, 160, 80], [255, 135, 65], [255, 185, 110], [240, 11
 // Função que lista os pontos da teia: um para cada galáxia desenhada no Universo, com a cor do brilho dela
 function pontosDoUniverso() {		// Devolve os pontos das galáxias reais
 	const nos = [];														// Lista que será devolvida
+	const raioMedio = raioMedioDasGalaxias();							// Tamanho médio das miniaturas no formato de agora do mapa (função do universo.js)
 	listarGalaxias().forEach(function (galaxia, i) {					// Para cada galáxia salva (função do dados.js)
-		const ponto = POSICOES_UNIVERSO[i];								// Ponto reservado para ela (constante do universo.js)
+		const ponto = posicoesDoUniverso()[i];							// Ponto reservado para ela (função do universo.js)
 		if (!ponto) return;												// Sem ponto, ela não é desenhada e não entra na teia
 		const p = parametrosDaGalaxia(galaxia.id);						// "Jeito" da galáxia (função do espiral.js)
-		nos.push({ id: galaxia.id, x: ponto.x, y: ponto.y, rgb: hexParaRgb(p.corHalo), raio: RAIO_GALAXIA * p.tamanho });	// Guarda posição, cor e tamanho
+		nos.push({ id: galaxia.id, x: ponto.x, y: ponto.y, rgb: hexParaRgb(p.corHalo), raio: raioMedio * p.tamanho });	// Guarda posição, cor e tamanho
 	});
 	return nos;															// Devolve os pontos
 }
@@ -209,7 +210,7 @@ function desenharFundoUniverso() {		// Desenha o fundo todo
 	const altura = window.innerHeight;									// Altura da janela
 	const pincel = prepararCanvas(canvasUniverso, largura, altura);		// Prepara o canvas do tamanho da janela (função do util.js)
 	const caixa = palcoUniverso.getBoundingClientRect();				// Onde o palco está na janela
-	const escala = caixa.width / LARGURA_MAPA;							// Quantos pixels vale cada unidade do mapa
+	const escala = caixa.width / formatoDoMapa.largura;							// Quantos pixels vale cada unidade do mapa
 	const origemX = caixa.left;											// Onde o mapa começa na janela (horizontal)
 	const origemY = caixa.top;											// Onde o mapa começa na janela (vertical)
 	const colunas = Math.ceil(largura / PASSO_TEIA);					// Quantos pontos o campo tem na horizontal
@@ -222,7 +223,7 @@ function desenharFundoUniverso() {		// Desenha o fundo todo
 
 	// Teia distante (invisível): pontos fixos espalhados além das bordas, ligados entre si (o "resto do universo")
 	const distantes = [];												// Pontos virtuais da teia distante
-	for (let i = 0; i < 16; i++) distantes.push({ x: -300 + sorteio() * 2200, y: -250 + sorteio() * 1500 });	// Espalha 16 pontos por uma área maior que o mapa
+	for (let i = 0; i < 16; i++) distantes.push({ x: -300 + sorteio() * (formatoDoMapa.largura + 600), y: -250 + sorteio() * (formatoDoMapa.altura + 500) });	// Espalha 16 pontos por uma área maior que o mapa
 	ligarPontos(distantes).forEach(function (l, n) {					// Para cada ligação da teia distante
 		const a = distantes[l[0]];										// Ponta de um lado
 		const b = distantes[l[1]];										// Ponta do outro lado
@@ -398,12 +399,25 @@ function desenharFundoUniverso() {		// Desenha o fundo todo
 }
 
 /* ---------- Execução ---------- */
-// Desenha ao abrir a página
-desenharFundoUniverso();		// Desenha o fundo agora
+let fundoUniversoAtrasado = true;	// Verdadeiro enquanto o fundo não está desenhado no tamanho atual da janela (no modo Lista ele espera o mapa aparecer; o navegacao.js confere isto)
+
+// Função que desenha o fundo só se o mapa estiver à vista; escondido, anota que ficou para depois
+function desenharFundoUniversoSeVisivel() {
+	// Modo Lista: o mapa está escondido e desenhar agora só atrasaria a página
+	if (!mapaVisivel()) {	// mapaVisivel vem do lista.js
+		fundoUniversoAtrasado = true;	// Fica para quando o mapa aparecer
+		return;
+	}
+	desenharFundoUniverso();			// Desenha o fundo agora
+	fundoUniversoAtrasado = false;		// Em dia com o tamanho da janela
+}
+
+// Desenha ao abrir a página (se o mapa estiver à vista)
+desenharFundoUniversoSeVisivel();
 
 // Quando a janela muda de tamanho, refaz o fundo (esperando o redimensionamento parar, para não pesar)
 let temporizadorFundo = null;											// Guarda o "relógio" que espera o redimensionamento parar
 window.addEventListener("resize", function () {		// Quando a janela muda de tamanho
 	clearTimeout(temporizadorFundo);									// Cancela a espera anterior
-	temporizadorFundo = setTimeout(desenharFundoUniverso, 120);			// Redesenha 120 ms depois do último redimensionamento
+	temporizadorFundo = setTimeout(desenharFundoUniversoSeVisivel, 120);	// Redesenha 120 ms depois do último redimensionamento (ou anota que ficou para depois, no modo Lista)
 });

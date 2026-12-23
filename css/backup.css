@@ -1,50 +1,113 @@
-/* Estilos só da página de backup (a base — céu, vidro, caminho e botões — vem do css/anotacao.css) */
+/* Estilos da página "Backup e espaço", escritos a partir do celular (os ajustes para telas maiores ficam no fim, com min-width); as cores, a barra do topo e os botões vêm do css/base.css, carregado antes */
 
-/* ---------- Cartão ---------- */
-/* Cartão de vidro com as duas partes da página (mesma aparência do cartão da anotação) */
-.bloco {
-	padding: 32px 40px;					/* Espaço interno */
-	border-radius: 28px;				/* Cantos arredondados */
+/* ---------- Base da página ---------- */
+/* Elementos com o atributo hidden somem de verdade, mesmo que outra regra defina "display" (os botões da base usam inline-flex) */
+[hidden] {
+	display: none !important;			/* Escondido sempre vence */
 }
 
-/* Frase de apresentação logo abaixo do título */
-.intro {
-	margin: 0 0 8px;					/* Espaço embaixo */
-	font-size: 16px;					/* Tamanho do texto */
-	line-height: 1.5;					/* Altura da linha */
-	color: rgb(255 255 255 / 0.8);		/* Branco um pouco apagado */
+/* Ao rolar até um item (pelo Tab do teclado ou pelo JS), ele para embaixo da barra do topo, nunca escondido atrás dela */
+html {
+	scroll-padding-top: calc(var(--altura-barra) + 8px);	/* Faixa da barra do topo (css/base.css) e um respiro */
+	scroll-padding-bottom: 16px;		/* Um respiro embaixo */
+}
+
+/* Página inteira: superfície sólida no celular (o céu só aparece nas margens das telas largas) */
+body {
+	margin: 0;							/* Sem a margem padrão */
+	min-height: 100vh;					/* Ocupa pelo menos a altura da janela (e cresce com o conteúdo) */
+	background: var(--superficie);		/* Superfície sólida, sem vidro nem gradiente */
+	color: var(--texto);				/* Texto principal */
+	font-family: system-ui, sans-serif;	/* Fonte do sistema */
+}
+
+/* Céu de fundo: escondido no celular (o fundo-cadastro.js nem desenha); nas telas largas cobre a janela, atrás de tudo */
+#fundo-cadastro {
+	display: none;						/* Escondido no celular */
+	position: fixed;					/* Parado quando a página rola */
+	inset: 0;							/* Cola nas quatro bordas da janela */
+	width: 100%;						/* Largura total */
+	height: 100%;						/* Altura total */
+}
+
+/* Conteúdo: começa embaixo da barra do topo, que é fixa (assim ela nunca cobre nada) */
+.pagina {
+	position: relative;					/* Fica acima do céu */
+	padding-top: var(--altura-barra);	/* Reserva a faixa da barra do topo */
+}
+.conteudo {
+	box-sizing: border-box;				/* O espaço interno entra na largura */
+	padding: 16px calc(var(--margem) + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(var(--margem) + env(safe-area-inset-left));	/* Margens (e fora do recorte da câmera, com o celular deitado) */
+}
+
+/* ---------- Textos ---------- */
+/* Explicações: 16px, um pouco mais discretas que os botões; nomes de arquivo enormes quebram em vez de estourar a tela */
+.conteudo p {
+	margin: 0 0 16px;					/* Espaço embaixo */
+	font-size: 16px;					/* Texto de leitura */
+	line-height: 24px;					/* Altura da linha */
+	color: var(--texto-2);				/* Discreto (cerca de 8:1) */
+	overflow-wrap: anywhere;			/* Quebra palavras muito compridas */
+}
+
+/* Contagens e datas: texto auxiliar */
+.conteudo .resumo {
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
 }
 
 /* ---------- Seções ---------- */
-/* Cada parte (exportar, importar): uma linha fina em cima separa das outras */
+/* Cada parte (exportar, importar, espaço): um fio em cima separa das outras */
 .secao {
-	margin-top: 28px;					/* Espaço em cima */
-	padding-top: 24px;					/* Espaço entre a linha e o conteúdo */
-	border-top: 1px solid rgb(255 255 255 / 0.15);	/* Linha fina */
+	margin-top: 24px;					/* Espaço em cima do fio */
+	padding-top: 24px;					/* Espaço entre o fio e o título */
+	border-top: 1px solid var(--linha);	/* Fio */
 }
 
-/* Título da seção */
-.secao h2 {
+/* Título da seção: igual ao das listas do Universo, pequeno, em maiúsculas */
+.secao-titulo {
 	margin: 0 0 8px;					/* Espaço embaixo */
-	font-size: 22px;					/* Tamanho do título */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 20px;					/* Altura da linha */
+	font-weight: 600;					/* Seminegrito */
+	letter-spacing: 0.06em;				/* Letras um pouco afastadas (ajuda a ler as maiúsculas) */
+	text-transform: uppercase;			/* Em maiúsculas */
+	color: var(--texto);				/* Mais forte que as explicações, para achar a seção de relance */
 }
 
-/* Parágrafos da seção */
-.secao p {
-	margin: 0 0 16px;					/* Espaço embaixo */
-	font-size: 16px;					/* Tamanho do texto */
-	line-height: 1.5;					/* Altura da linha */
-	color: rgb(255 255 255 / 0.85);		/* Branco um pouco apagado */
+/* Botões das seções: na largura toda, no celular */
+.secao > .botao-secundario,
+.opcao-de-backup > .botao-secundario {
+	width: 100%;						/* Largura toda */
 }
 
-/* Quantidade de itens do aparelho: discreta */
-.secao .resumo {
-	font-size: 14px;					/* Texto menor */
-	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
+/* Cada tipo de backup (leve e completo): o botão e, embaixo, o que ele leva */
+.opcao-de-backup + .opcao-de-backup {
+	margin-top: 24px;					/* Espaço entre um e outro */
+}
+.opcao-de-backup > p {
+	margin: 8px 0 0;					/* A explicação fica junto do botão dela */
+}
+
+/* ---------- Mensagens ---------- */
+/* Resultado do que foi feito, perto do botão que fez; vazia, não ocupa espaço (o ".conteudo" na frente faz esta regra vencer a dos parágrafos) */
+.conteudo .mensagem {
+	margin: 12px 0 0;					/* Espaço em cima */
+	color: var(--texto);				/* Mais forte que as explicações */
+}
+.conteudo .mensagem:empty {
+	display: none;						/* Escondida */
+}
+
+/* Problema: âmbar, com uma barra à esquerda (não depende só da cor) */
+.conteudo .mensagem.aviso {
+	padding-left: 12px;					/* Espaço entre a barra e o texto */
+	border-left: 3px solid var(--aviso);	/* Barra âmbar */
+	color: var(--aviso);				/* Texto âmbar */
 }
 
 /* ---------- Campo de arquivo ---------- */
-/* O campo de arquivo fica invisível, mas continua existindo para o teclado e para leitores de tela (o botão "Escolher arquivo" é o rótulo dele) */
+/* O campo de arquivo fica invisível, mas continua existindo para o teclado e para os leitores de tela (o botão "Escolher arquivo" é o rótulo dele) */
 .arquivo-oculto {
 	position: absolute;					/* Fora do fluxo da página */
 	width: 1px;							/* Minúsculo */
@@ -53,178 +116,165 @@
 	overflow: hidden;					/* Sem partes à mostra */
 }
 
-/* Quando o campo recebe o foco do teclado, o botão (rótulo) mostra um contorno */
-.arquivo-oculto:focus-visible + .botao {
-	outline: 2px solid rgb(255 255 255 / 0.7);	/* Contorno branco */
-	outline-offset: 2px;				/* Um respiro entre o botão e o contorno */
+/* Quando o campo recebe o foco do teclado, quem mostra o contorno é o botão (rótulo) */
+.arquivo-oculto:focus-visible + .botao-secundario {
+	outline: 2px solid var(--acento);	/* Contorno na cor de ação */
+	outline-offset: 2px;				/* Afastado do botão */
 }
 
-/* ---------- Mensagens ---------- */
-/* Mensagem de resultado (exportar e importar): discreta; some quando está vazia (o ".secao" na frente faz esta regra vencer a dos parágrafos da seção) */
-.secao .mensagem {
-	margin: 12px 0 0;					/* Espaço em cima */
-	font-size: 14px;					/* Texto menor */
-	color: rgb(255 255 255 / 0.75);		/* Branco apagado */
-}
-
-/* Mensagem vazia não ocupa espaço */
-.secao .mensagem:empty {
-	display: none;						/* Escondida */
-}
-
-/* Mensagem de problema: âmbar suave (o mesmo da página da anotação) */
-.secao .mensagem.aviso {
-	color: #ffd9a0;						/* Âmbar suave */
-}
-
-/* ---------- Prévia da importação ---------- */
-/* Caixa com o resumo: um painel mais escuro dentro do vidro */
-.previa {
+/* ---------- Caixas (backup pronto e resumo da importação) ---------- */
+/* Caixa: superfície um pouco mais clara, com o próximo passo dentro */
+.caixa {
 	margin-top: 16px;					/* Espaço em cima */
-	padding: 16px 20px;					/* Espaço interno */
-	border-radius: 18px;				/* Cantos arredondados */
-	background: rgb(10 12 28 / 0.4);	/* Camada escura translúcida */
-	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
+	padding: 16px;						/* Espaço interno */
+	border: 1px solid var(--linha);		/* Borda discreta */
+	border-radius: 16px;				/* Cantos arredondados */
+	background: var(--superficie-alta);	/* Superfície elevada, sólida */
+}
+.caixa > p:first-child {
+	margin-bottom: 12px;				/* Espaço até o que vem embaixo */
 }
 
-/* Nome e data do arquivo */
-.secao .previa-arquivo {
-	margin: 0 0 12px;					/* Espaço embaixo */
-	font-size: 14px;					/* Texto menor */
-	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
-	overflow-wrap: anywhere;			/* Quebra nomes compridos de arquivo */
+#texto-backup-pronto {
+	color: var(--texto);				/* Mais forte: é o resultado */
 }
 
 /* Listas da prévia: sem marcadores e sem recuo */
 .previa-contagens,
 .previa-anotacoes {
-	margin: 0 0 12px;					/* Espaço embaixo */
+	margin: 0;							/* Sem margem padrão */
 	padding: 0;							/* Sem recuo */
 	list-style: none;					/* Sem marcadores */
-}
-
-/* Linhas de contagem */
-.previa-contagens li {
-	margin: 2px 0;						/* Pouco espaço entre as linhas */
-	font-size: 16px;					/* Tamanho do texto */
+	font-size: 16px;					/* Texto de lista */
+	line-height: 24px;					/* Altura da linha */
 }
 
 /* Lista de anotações: uma linha por anotação, com o nome à esquerda e a etiqueta à direita */
+.previa-anotacoes:not(:empty) {
+	margin-top: 24px;					/* Espaço até os botões */
+}
 .previa-anotacoes li {
 	display: flex;						/* Nome e etiqueta lado a lado */
+	flex-wrap: wrap;					/* Na tela estreitíssima, a etiqueta desce */
 	justify-content: space-between;		/* Um em cada ponta */
-	align-items: center;				/* Alinhados na altura */
-	gap: 12px;							/* Espaço entre os dois */
-	padding: 6px 0;						/* Espaço em cima e embaixo */
-	border-top: 1px solid rgb(255 255 255 / 0.08);	/* Linha fina entre as anotações */
-	font-size: 15px;					/* Tamanho do texto */
+	gap: 0 12px;						/* Espaço entre os dois */
+	padding: 8px 0;						/* Espaço em cima e embaixo */
+	border-top: 1px solid var(--linha);	/* Fio entre as anotações */
 }
 
-/* Nome da anotação: nomes compridos terminam em "…" */
+/* Nome da anotação: inteiro, quebrando em quantas linhas precisar */
 .previa-nome {
+	flex: 1 1 120px;					/* Ocupa a largura que sobra; com menos de 120px, a etiqueta desce para a linha de baixo */
 	min-width: 0;						/* Deixa o nome encolher dentro da linha */
-	overflow: hidden;					/* O que passa é escondido... */
-	text-overflow: ellipsis;			/* ...e termina com "…" */
-	white-space: nowrap;				/* Numa linha só */
+	overflow-wrap: anywhere;			/* Quebra palavras muito compridas */
 }
 
-/* Etiqueta "nova" / "atualizada" */
+/* Etiqueta "nova" / "atualizada": texto auxiliar, sem enfeite */
 .etiqueta {
 	flex: none;							/* Não encolhe */
-	padding: 2px 10px;					/* Espaço interno */
-	border-radius: 999px;				/* Formato de pílula */
-	background: rgb(255 255 255 / 0.14);	/* Vidro claro */
-	font-size: 12px;					/* Texto pequeno */
+	font-size: 14px;					/* Texto auxiliar */
+	line-height: 24px;					/* Alinha com o nome */
+	color: var(--texto-2);				/* Discreta */
 }
 
-/* "e mais N…" no fim da lista: discreto e sem linha em cima */
+/* "e mais N…" no fim da lista: discreto */
 .previa-anotacoes .previa-resto {
-	color: rgb(255 255 255 / 0.6);		/* Apagado */
-	border-top: 0;						/* Sem linha */
+	color: var(--texto-2);				/* Discreto */
 }
 
-/* Botões da prévia: na direita, quebrando de linha se faltar espaço */
-.previa-botoes {
+/* Botões da caixa: dividem a linha; se não couberem lado a lado, cada um ocupa uma linha inteira */
+.caixa-botoes {
 	display: flex;						/* Lado a lado */
-	flex-wrap: wrap;					/* Quebra de linha se faltar espaço */
-	justify-content: flex-end;			/* Na direita */
-	gap: 12px;							/* Espaço entre os botões */
+	flex-wrap: wrap;					/* Quebram de linha se não couberem */
+	gap: 8px;							/* Espaço entre os alvos */
+	margin-top: 16px;					/* Espaço em cima */
 }
-
-/* O atributo hidden precisa vencer o display: flex acima */
-.previa-botoes [hidden],
-.previa [hidden] {
-	display: none !important;			/* Escondido de verdade */
-}
-
-/* ---------- Exportar: as duas opções ---------- */
-/* Cada opção (leve e completo): o texto e o botão, com espaço entre uma e outra */
-.opcao-de-backup {
-	margin: 0 0 20px;					/* Espaço embaixo */
-}
-.secao .opcao-de-backup p {
-	margin-bottom: 10px;				/* Texto mais perto do botão */
-}
-
-/* Backup completo pronto: painel escuro, como a prévia da importação */
-.backup-pronto {
-	margin-top: 12px;					/* Espaço em cima */
-	padding: 14px 18px;					/* Espaço interno */
-	border-radius: 18px;				/* Cantos arredondados */
-	background: rgb(10 12 28 / 0.4);	/* Camada escura translúcida */
-	border: 1px solid rgb(255 255 255 / 0.12);	/* Borda sutil */
-}
-.secao .backup-pronto p {
-	margin-bottom: 12px;				/* Espaço até os botões */
-	font-size: 15px;					/* Texto um pouco menor */
-	overflow-wrap: anywhere;			/* Quebra o nome comprido do arquivo */
-}
-
-/* O atributo hidden precisa vencer o display dos botões (.botao é inline-block) */
-.secao .botao[hidden],
-.backup-pronto[hidden] {
-	display: none !important;			/* Escondido de verdade */
+.caixa-botoes > * {
+	flex: 1 1 auto;						/* Crescem até encher a linha */
+	padding-left: 12px;					/* Menos espaço dos lados: os dois cabem numa linha a partir de 360px */
+	padding-right: 12px;				/* Igual do outro lado */
 }
 
 /* ---------- Espaço e proteção ---------- */
-/* Caixinha "Reduzir as fotos": caixa e texto lado a lado */
+/* Botão da proteção: o texto seguinte fica afastado dele */
+#mensagem-protecao:not(:empty),
+#aviso-iphone {
+	margin-bottom: 16px;				/* Espaço até o que vem embaixo */
+}
+#nota-app-instalado {
+	margin-top: 16px;					/* Espaço até o que vem em cima */
+}
+
+/* Caixinha "Reduzir as fotos": a linha inteira é o alvo de toque */
 .opcao {
-	display: flex;						/* Lado a lado */
-	align-items: center;				/* Alinha na altura */
-	gap: 10px;							/* Espaço entre a caixa e o texto */
-	margin: 20px 0 6px;					/* Espaço em cima e embaixo */
+	display: flex;						/* Caixinha e texto lado a lado */
+	align-items: center;				/* No meio da altura */
+	gap: 12px;							/* Espaço entre a caixinha e o texto */
+	min-height: var(--alvo);			/* Alvo de toque de 48px */
+	margin-top: 8px;					/* Espaço em cima */
 	font-size: 16px;					/* Tamanho do texto */
-	cursor: pointer;					/* Mãozinha */
+	line-height: 24px;					/* Altura da linha */
+	cursor: pointer;					/* Mãozinha com o mouse */
+	-webkit-tap-highlight-color: transparent;	/* Sem o retângulo azul do toque no Android */
 }
 .opcao input {
-	width: 20px;						/* Caixa maior que a padrão */
-	height: 20px;						/* Caixa maior que a padrão */
+	flex: none;							/* Nunca encolhe */
+	width: 24px;						/* Caixinha maior que a padrão */
+	height: 24px;						/* Caixinha maior que a padrão */
 	margin: 0;							/* Sem margem padrão */
-	accent-color: #9fb6ff;				/* Azul claro quando marcada */
-	cursor: pointer;					/* Mãozinha */
+	accent-color: var(--acento);		/* Marcada na cor de ação */
+	cursor: pointer;					/* Mãozinha com o mouse */
+}
+.opcao input:focus-visible {
+	outline: 2px solid var(--acento);	/* Contorno na cor de ação */
+	outline-offset: 2px;				/* Afastado da caixinha */
+}
+.opcao + p {
+	margin: 4px 0 0;					/* A explicação fica junto da caixinha */
 }
 
-/* Explicação abaixo da caixinha: texto menor e apagado */
-.secao .detalhe {
-	font-size: 14px;					/* Texto menor */
-	color: rgb(255 255 255 / 0.65);		/* Mais apagado */
-}
-
-/* Telas de toque: a linha da caixinha ganha altura de uns 44px */
-@media (pointer: coarse) {
-	.opcao {
-		min-height: 44px;				/* Altura da área de toque */
+/* ---------- Mouse ---------- */
+/* Só onde há mouse: um leve destaque ao passar por cima (nada depende disso) */
+@media (hover: hover) {
+	.conteudo .botao-secundario:not(:disabled):hover {
+		background: rgb(255 255 255 / 0.06);	/* Fundo um pouco mais claro */
 	}
 }
 
-/* ---------- Telas estreitas ---------- */
-/* Em telas estreitas o cartão usa menos espaço interno */
-@media (max-width: 600px) {
-	.bloco {
-		padding: 24px 20px;				/* Menos espaço interno */
-		border-radius: 22px;			/* Cantos um pouco menores */
+/* ---------- Telas maiores ---------- */
+/* A partir de 600px: os botões ficam do tamanho do texto deles, à esquerda (na largura toda ficariam compridos demais) */
+@media (min-width: 600px) {
+	.secao > .botao-secundario,
+	.opcao-de-backup > .botao-secundario {
+		width: auto;					/* Do tamanho do texto */
+		min-width: 288px;				/* Os dois backups com a mesma largura */
 	}
-	.previa {
-		padding: 14px;					/* Prévia mais justa */
+	.caixa {
+		padding: 24px;					/* Mais espaço interno */
+	}
+	.caixa-botoes {
+		justify-content: flex-end;		/* Na direita, como nas janelinhas */
+	}
+	.caixa-botoes > * {
+		flex: none;						/* Do tamanho do texto */
+		padding-left: 20px;				/* Espaço normal dos botões */
+		padding-right: 20px;			/* Igual do outro lado */
+	}
+}
+
+/* A partir de 840px: uma coluna de 720px, com o céu nas margens (como na anotação) */
+@media (min-width: 840px) {
+	body {
+		background: var(--fundo);		/* Cor do espaço, atrás do céu */
+	}
+	#fundo-cadastro {
+		display: block;					/* O céu aparece nas margens */
+	}
+	.conteudo {
+		max-width: 800px;				/* 720px de texto e 40px de cada lado */
+		min-height: calc(100vh - var(--altura-barra));	/* A coluna vai até embaixo */
+		margin: 0 auto;					/* No meio da janela */
+		padding: 32px 40px 64px;		/* Espaço em volta */
+		background: var(--superficie);	/* Coluna sólida sobre o céu */
 	}
 }

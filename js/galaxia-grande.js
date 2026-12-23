@@ -1,15 +1,23 @@
 /* Desenha a galáxia grande a partir de "campos" calculados ponto a ponto: luz das estrelas, gás rosado e poeira escura (usa util.js e espiral.js) */
 
 /* ---------- Constantes ---------- */
-const COLUNAS_CAMPO = 640;		// Quantos pontos o campo tem na horizontal (cada ponto vale 2,5 unidades do mapa)
-const LINHAS_CAMPO = 400;		// Quantos pontos o campo tem na vertical
+const PASSO_DO_CAMPO = 2.5;			// Quantas unidades do mapa vale cada ponto do campo (com o mapa deitado: 640 x 400 pontos)
+const PASSO_DO_CAMPO_EM_PE = 4;		// O mesmo com a tela em pé (250 x 400 pontos): ali o mapa é bem menor na tela, e menos pontos deixam o desenho 2,5 vezes mais rápido, com a mesma nitidez
 const TENTATIVAS_ESTRELAS = 60000;	// Quantas posições sorteadas para as estrelinhas (só as que caem em regiões claras ficam)
+const TENTATIVAS_ESTRELAS_EM_PE = 24000;	// O mesmo com a tela em pé (a galáxia ocupa menos espaço na tela)
+
+const FIM_DA_LUZ = 1.1;				// Distância ao centro (em raios da galáxia) a partir da qual não há mais braços nem disco: só o brilho fraco em volta
 
 /* ---------- Campos ---------- */
 // Função que calcula, para um ponto da galáxia (x, y em unidades do raio, sem inclinação), quanta luz e quanta poeira existem ali
 // O resultado fica no objeto "campo": bulbo, disco, bracos, ramos, hii e poeira
 function calcularCampo(p, ruido, x, y, campo) {	// Calcula luz e poeira de um ponto
 	const r = Math.hypot(x, y);																// Distância ao centro
+	// Fora da galáxia (mais da metade dos pontos do mapa) não há luz nem poeira: pula as contas, que são a parte mais demorada do desenho
+	if (r > FIM_DA_LUZ) {
+		campo.bulbo = campo.disco = campo.bracos = campo.ramos = campo.hii = campo.poeira = 0;	// Tudo zero
+		return;																				// Ponto pronto
+	}
 	const angulo = Math.atan2(y, x);														// Direção do ponto, vista do centro
 	const t = Math.min(1, Math.max(0, (r - INICIO_BRACO_GRANDE) / (1 - INICIO_BRACO_GRANDE)));	// Posição ao longo dos braços (0 = centro, 1 = ponta)
 	const largura = 0.09 + 0.16 * r;														// Largura dos braços: crescem conforme se afastam do centro
@@ -38,7 +46,7 @@ function calcularCampo(p, ruido, x, y, campo) {	// Calcula luz e poeira de um po
 		ramos = Math.max(ramos, Math.exp(-Math.pow(diferencaRamo * raioSeguro / larguraRamo, 2)));	// Força do ramo neste ponto
 	}
 
-	const desvanecer = Math.min(1, Math.max(0, (1.1 - r) / 0.3));							// As bordas da galáxia somem suavemente
+	const desvanecer = Math.min(1, Math.max(0, (FIM_DA_LUZ - r) / 0.3));						// As bordas da galáxia somem suavemente
 	const grumos = ruido(x * 7 + 1.3, y * 7 + 4.1, 4);										// Manchas que deixam os braços "empelotados" (0 a 1)
 	const forcaGrumos = Math.min(1.6, Math.max(0.15, 0.9 + 3.2 * (grumos - 0.5)));			// Traduz as manchas em um multiplicador de luz
 	const porRegiao = ruido(x * 2.5 + 8.2, y * 2.5 + 1.1, 3);								// Mancha grande que deixa pedaços de braço mais fortes que outros
@@ -59,9 +67,22 @@ function calcularCampo(p, ruido, x, y, campo) {	// Calcula luz e poeira de um po
 }
 
 /* ---------- Desenho ---------- */
+// Função que diz quantos pixels reais o canvas da galáxia tem por unidade do mapa; com a tela em pé o mapa é pequeno, e desenhar só os pixels que a tela tem poupa tempo e memória
+function densidadeDaGalaxiaGrande() {
+	const daTela = window.devicePixelRatio || 1;							// Pixels reais por pixel da página
+	if (!formatoDoMapa.emPe) return Math.min(daTela, 2);					// Mapa deitado: como sempre (limitado a 2)
+	return Math.min(2, Math.ceil(window.innerWidth * daTela / formatoDoMapa.largura * 4) / 4);	// Em pé: o mapa ocupa no máximo a largura da janela; em degraus de 0,25, para não redesenhar a cada pixel que a janela muda
+}
+
 // Função que desenha a galáxia grande: imagem suave de luz e poeira, mais estrelinhas nítidas por cima
 function desenharGalaxiaGrande(canvas, p, geo) {	// Desenha a galáxia grande no canvas recebido
-	const pincel = prepararCanvas(canvas, LARGURA_MAPA, ALTURA_MAPA);		// Prepara o canvas do tamanho do mapa (função do util.js)
+	const larguraMapa = formatoDoMapa.largura;								// Largura do mapa, no formato de agora (em pé ou deitado; vem do espiral.js)
+	const alturaMapa = formatoDoMapa.altura;								// Altura do mapa
+	const passo = formatoDoMapa.emPe ? PASSO_DO_CAMPO_EM_PE : PASSO_DO_CAMPO;	// Quantas unidades do mapa cada ponto do campo representa
+	const colunasCampo = larguraMapa / passo;								// Quantos pontos o campo tem na horizontal
+	const linhasCampo = alturaMapa / passo;									// Quantos pontos o campo tem na vertical
+	const tentativas = formatoDoMapa.emPe ? TENTATIVAS_ESTRELAS_EM_PE : TENTATIVAS_ESTRELAS;	// Quantas posições sorteadas para as estrelinhas
+	const pincel = prepararCanvas(canvas, larguraMapa, alturaMapa, densidadeDaGalaxiaGrande());	// Prepara o canvas do tamanho do mapa (função do util.js)
 	const ruido = criarRuido(p.semente + 4242);								// Ruído previsível desta galáxia (função do util.js)
 	const sorteio = criarSorteador(p.semente + 777);						// Sorteador previsível desta galáxia
 	const campo = { bulbo: 0, disco: 0, bracos: 0, ramos: 0, hii: 0, poeira: 0 };	// Onde calcularCampo guarda o resultado de cada ponto
@@ -70,16 +91,15 @@ function desenharGalaxiaGrande(canvas, p, geo) {	// Desenha a galáxia grande no
 	const seno = Math.sin(angulo);											// Seno da rotação
 	const k = p.achatamentoGrande;											// Achatamento da versão grande
 	const rgbHalo = hexParaRgb(p.corHalo);									// Cor do brilho em volta, como números de 0 a 255
-	const passo = LARGURA_MAPA / COLUNAS_CAMPO;								// Quantas unidades do mapa cada ponto do campo representa
 
 	// Imagem de baixa resolução onde a luz e a poeira são calculadas
-	const imagem = pincel.createImageData(COLUNAS_CAMPO, LINHAS_CAMPO);		// Imagem vazia (4 números por ponto: vermelho, verde, azul e transparência)
+	const imagem = pincel.createImageData(colunasCampo, linhasCampo);		// Imagem vazia (4 números por ponto: vermelho, verde, azul e transparência)
 	const dados = imagem.data;												// Lista de números da imagem
-	const densidadeEstrelas = new Float32Array(COLUNAS_CAMPO * LINHAS_CAMPO);	// Quantas estrelinhas cabem em cada ponto (usado depois)
+	const densidadeEstrelas = new Float32Array(colunasCampo * linhasCampo);	// Quantas estrelinhas cabem em cada ponto (usado depois)
 
 	// Percorre cada ponto da imagem
-	for (let linha = 0; linha < LINHAS_CAMPO; linha++) {	// Para cada linha do campo
-		for (let coluna = 0; coluna < COLUNAS_CAMPO; coluna++) {	// Para cada coluna da linha
+	for (let linha = 0; linha < linhasCampo; linha++) {	// Para cada linha do campo
+		for (let coluna = 0; coluna < colunasCampo; coluna++) {	// Para cada coluna da linha
 			const dx = (coluna + 0.5) * passo - geo.cx;						// Posição horizontal no mapa, a partir do centro da galáxia
 			const dy = (linha + 0.5) * passo - geo.cy;						// Posição vertical no mapa, a partir do centro da galáxia
 			const x = (dx * cosseno + dy * seno) / geo.raio;				// Desfaz a rotação e mede em unidades do raio (horizontal)
@@ -111,36 +131,36 @@ function desenharGalaxiaGrande(canvas, p, geo) {	// Desenha a galáxia grande no
 			const cg = (1 - Math.exp(-verde * 1.25)) * grao;				// Cor final: verde
 			const cb = (1 - Math.exp(-azul * 1.25)) * grao;					// Cor final: azul
 			const forca = Math.min(1, Math.max(cr, cg, cb));				// A transparência segue o ponto mais claro: onde não há luz, o fundo aparece
-			const posicao = (linha * COLUNAS_CAMPO + coluna) * 4;			// Onde este ponto começa na lista de números
+			const posicao = (linha * colunasCampo + coluna) * 4;			// Onde este ponto começa na lista de números
 			dados[posicao] = forca > 0.002 ? Math.min(255, 255 * cr / forca) : 0;		// Vermelho (sem a transparência embutida)
 			dados[posicao + 1] = forca > 0.002 ? Math.min(255, 255 * cg / forca) : 0;	// Verde
 			dados[posicao + 2] = forca > 0.002 ? Math.min(255, 255 * cb / forca) : 0;	// Azul
 			dados[posicao + 3] = 255 * forca;								// Transparência
 
 			// Densidade de estrelinhas: segue a luz das estrelas e some onde há poeira
-			densidadeEstrelas[linha * COLUNAS_CAMPO + coluna] = (campo.bulbo * 0.6 + campo.disco * 0.55 + campo.bracos * 1.3 + campo.ramos * 1.2) * Math.exp(-tau * 0.9);	// Guarda a densidade de estrelinhas deste ponto
+			densidadeEstrelas[linha * colunasCampo + coluna] = (campo.bulbo * 0.6 + campo.disco * 0.55 + campo.bracos * 1.3 + campo.ramos * 1.2) * Math.exp(-tau * 0.9);	// Guarda a densidade de estrelinhas deste ponto
 		}
 	}
 
 	// Leva a imagem de baixa resolução para um canvas pequeno e depois a estica, suavizada, sobre o canvas grande
 	const pequeno = document.createElement("canvas");						// Canvas temporário, só para esticar a imagem
-	pequeno.width = COLUNAS_CAMPO;											// Largura do canvas temporário
-	pequeno.height = LINHAS_CAMPO;											// Altura do canvas temporário
+	pequeno.width = colunasCampo;											// Largura do canvas temporário
+	pequeno.height = linhasCampo;											// Altura do canvas temporário
 	pequeno.getContext("2d").putImageData(imagem, 0, 0);					// Coloca a imagem calculada no canvas temporário
 	pincel.imageSmoothingEnabled = true;									// Liga a suavização ao esticar
 	pincel.imageSmoothingQuality = "high";									// Pede a suavização de melhor qualidade
-	pincel.drawImage(pequeno, 0, 0, LARGURA_MAPA, ALTURA_MAPA);				// Estica a imagem até o tamanho do mapa
+	pincel.drawImage(pequeno, 0, 0, larguraMapa, alturaMapa);				// Estica a imagem até o tamanho do mapa
 
 	// Estrelinhas nítidas por cima: sorteia posições e guarda só as que caem onde há luz
 	pincel.globalCompositeOperation = "lighter";							// Luzes se somam
 	let densidadeMaxima = 0;												// Maior densidade encontrada
 	for (let i = 0; i < densidadeEstrelas.length; i++) densidadeMaxima = Math.max(densidadeMaxima, densidadeEstrelas[i]);	// Procura a maior densidade
-	for (let i = 0; i < TENTATIVAS_ESTRELAS; i++) {	// Para cada posição sorteada
-		const mx = sorteio() * LARGURA_MAPA;								// Posição horizontal sorteada no mapa
-		const my = sorteio() * ALTURA_MAPA;									// Posição vertical sorteada no mapa
-		const coluna = Math.min(COLUNAS_CAMPO - 1, Math.floor(mx / passo));	// Coluna do campo onde a posição cai
-		const linha = Math.min(LINHAS_CAMPO - 1, Math.floor(my / passo));	// Linha do campo onde a posição cai
-		const densidade = densidadeEstrelas[linha * COLUNAS_CAMPO + coluna] / densidadeMaxima;	// Densidade ali, de 0 a 1
+	for (let i = 0; i < tentativas; i++) {	// Para cada posição sorteada
+		const mx = sorteio() * larguraMapa;								// Posição horizontal sorteada no mapa
+		const my = sorteio() * alturaMapa;									// Posição vertical sorteada no mapa
+		const coluna = Math.min(colunasCampo - 1, Math.floor(mx / passo));	// Coluna do campo onde a posição cai
+		const linha = Math.min(linhasCampo - 1, Math.floor(my / passo));	// Linha do campo onde a posição cai
+		const densidade = densidadeEstrelas[linha * colunasCampo + coluna] / densidadeMaxima;	// Densidade ali, de 0 a 1
 		if (sorteio() > Math.pow(densidade, 0.8) * 0.9) continue;			// Quanto menor a densidade, menor a chance de ficar uma estrelinha
 		const quente = sorteio() < 0.35 + 0.5 * (1 - Math.min(1, densidade * 2));	// Perto do centro predominam estrelas amareladas
 		const cor = quente ? [255, 222, 175] : [190, 212, 255];				// Amarelada ou azulada

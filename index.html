@@ -10,8 +10,8 @@
 	<link rel="icon" type="image/svg+xml" href="favicon.svg">
 	<!-- Instalação na Tela de Início: nome, ícones e cores do app instalado -->
 	<link rel="manifest" href="manifest.webmanifest">
-	<!-- Cor das barras do sistema e do navegador (a mesma do espaço) -->
-	<meta name="theme-color" content="#05060f">
+	<!-- Cor das barras do sistema e do navegador (a mesma da barra do topo) -->
+	<meta name="theme-color" content="#11141f">
 	<!-- iPhone e iPad: ícone (sem transparência) e nome curto na Tela de Início -->
 	<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 	<meta name="apple-mobile-web-app-title" content="Anotações">
@@ -19,9 +19,22 @@
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="black">
+	<!-- Base visual (cores, barra do topo, menu) e, depois, os estilos próprios desta página -->
+	<link rel="stylesheet" href="css/base.css">
 	<link rel="stylesheet" href="css/app.css">
 	<!-- Se o endereço pede uma galáxia ou um sistema, a página fica escondida até o navegacao.js escolher a tela certa (sem isso, o Universo aparece por um instante antes) -->
+	<!-- E a escolha entre Lista e Mapa vale antes de a página aparecer (sem isso, o mapa piscaria antes da lista); o lista.js usa a mesma chave -->
 	<script>
+		(function () {
+			let modo = "lista";												// Sem escolha guardada, a página abre na lista
+			// O armazenamento do navegador pode estar bloqueado, por isso o try
+			try {
+				if (localStorage.getItem("anotaverso-modo") === "mapa") modo = "mapa";	// Escolheu o mapa da última vez
+			} catch (erro) {
+				// Sem armazenamento: fica a lista
+			}
+			document.documentElement.dataset.modo = modo;					// O CSS mostra a lista ou o mapa por este atributo
+		})();
 		if (location.search) document.documentElement.classList.add("carregando");	// Só esconde quando há ?galaxia= ou ?sistema= (o Universo puro aparece direto)
 		// Plano B: quando a página terminar de carregar, mostra de qualquer jeito (se algum script falhar, a página não fica escondida para sempre)
 		window.addEventListener("load", function () {	// Evento disparado quando todos os scripts já rodaram
@@ -44,47 +57,125 @@
 	<canvas id="nevoa" aria-hidden="true" hidden></canvas>
 	<canvas id="poeira" aria-hidden="true" hidden></canvas>
 
-	<!-- Textos fixos do Universo: título e aviso de "sem galáxias" ou "sem posição" -->
+	<!-- Textos fixos do Universo: aviso de "sem galáxias" ou "sem posição" e cartões com os nomes (o título fica na barra do topo) -->
 	<div id="textos-universo" class="textos">
-		<!-- Título da tela do Universo -->
-		<h1 class="titulo">Universo de Anotações</h1>
 		<!-- Aviso que aparece quando não há galáxias ou quando faltam posições (preenchido pelo JS) -->
-		<p id="aviso-universo" class="aviso vidro" hidden></p>
-		<!-- Camada dos cartões de vidro com o nome de cada galáxia, embaixo dela (preenchida pelo JS) -->
+		<p id="aviso-universo" class="aviso" hidden></p>
+		<!-- Camada dos cartões com o nome de cada galáxia, embaixo dela (preenchida pelo JS) -->
 		<div id="cartoes-universo" class="cartoes"></div>
 	</div>
 
-	<!-- Textos fixos da Galáxia: nome da galáxia e aviso de sistemas sem posição -->
+	<!-- Textos fixos da Galáxia: aviso de sistemas sem posição e cartões dos sistemas (o nome da galáxia fica na barra do topo) -->
 	<div id="textos-galaxia" class="textos" hidden>
-		<!-- Nome da galáxia mostrada (preenchido pelo JS) -->
-		<h1 id="titulo-galaxia" class="titulo"></h1>
 		<!-- Aviso que aparece quando há mais sistemas do que posições nos braços (preenchido pelo JS) -->
-		<p id="aviso-sistemas" class="aviso vidro" hidden></p>
-		<!-- Camada dos cartões de vidro fixos, um por sistema, e das retas que ligam cada cartão ao seu sistema (preenchida pelo JS) -->
+		<p id="aviso-sistemas" class="aviso" hidden></p>
+		<!-- Camada dos cartões fixos, um por sistema, e das retas que ligam cada cartão ao seu sistema (preenchida pelo JS) -->
 		<div id="cartoes-galaxia" class="cartoes"></div>
 	</div>
 
-	<!-- Textos fixos do Sistema: nome do sistema e aviso de "sem planetas" ou "planetas sem órbita" -->
+	<!-- Textos fixos do Sistema: aviso de "sem planetas" ou "planetas sem órbita" (o nome do sistema fica na barra do topo) -->
 	<div id="textos-sistema" class="textos" hidden>
-		<!-- Nome do sistema mostrado (preenchido pelo JS) -->
-		<h1 id="titulo-sistema" class="titulo"></h1>
 		<!-- Aviso que aparece quando o sistema não tem planetas ou tem mais planetas do que órbitas (preenchido pelo JS) -->
-		<p id="aviso-planetas" class="aviso vidro" hidden></p>
+		<p id="aviso-planetas" class="aviso" hidden></p>
 	</div>
 
-	<!-- Botões do canto superior direito -->
-	<nav id="acoes">
-		<!-- Volta um nível: da galáxia para o Universo e do sistema para a galáxia (o texto e o destino são preenchidos pelo JS; some no Universo) -->
-		<a id="link-voltar" class="botao vidro" href="index.html" hidden>← Universo</a>
-		<!-- Liga e desliga as animações: o zoom entre as telas e os planetas girando (o texto é preenchido pelo JS) -->
-		<button id="botao-animacoes" class="botao vidro" type="button" aria-pressed="false" title="Liga ou desliga as animações (zoom entre as telas e planetas em órbita)"></button>
-		<!-- Link para a página de backup (exportar as anotações num arquivo e importar de outro aparelho) -->
-		<a id="link-backup" class="botao vidro" href="backup.html">Backup</a>
-		<!-- Link para a tela de cadastro (criar, editar e apagar galáxias, sistemas e planetas) -->
-		<a id="link-cadastro" class="botao vidro" href="cadastro.html">Cadastro</a>
-	</nav>
+	<!-- Barra do topo, de uma linha: subir um nível, nome do lugar e o menu de opções (o mapa começa embaixo dela, então ela nunca cobre nada) -->
+	<header id="barra" class="barra-app">
+		<!-- Sobe um nível: da galáxia para o Universo e do sistema para a galáxia (o nome acessível e o destino são preenchidos pelo JS; some no Universo) -->
+		<a id="link-voltar" class="botao-icone" href="index.html" aria-label="Voltar para o Universo" hidden>
+			<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+		</a>
+		<!-- Nome do lugar e, na tela do sistema, o nome da galáxia embaixo (preenchidos pelo JS) -->
+		<div class="barra-titulos">
+			<!-- tabindex="-1": recebe o foco pelo JS quando a lista troca de nível (o Tab não para nele) -->
+			<h1 id="titulo-barra" class="barra-titulo" tabindex="-1">Universo</h1>
+			<p id="subtitulo-barra" class="barra-subtitulo" hidden></p>
+		</div>
+		<!-- Troca entre a lista e o mapa (o CSS mostra "Mapa" no modo Lista e "Lista" no modo Mapa; some em tela larga, onde os dois aparecem juntos) -->
+		<button id="botao-modo" class="botao-modo" type="button">
+			<span class="mostra-mapa">
+				<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>
+				<span class="botao-modo-rotulo">Mapa</span>
+			</span>
+			<span class="mostra-lista">
+				<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+				<span class="botao-modo-rotulo">Lista</span>
+			</span>
+		</button>
+		<!-- Abre o menu com as opções menos usadas -->
+		<button id="botao-menu" class="botao-icone" type="button" aria-label="Mais opções" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-opcoes">
+			<svg class="icone icone-cheio" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+		</button>
+	</header>
 
-	<!-- Palco: caixa 16:10 que cabe inteira na janela e guarda as duas telas, uma sobre a outra (role="main" diz aos leitores de tela que esta é a parte principal da página) -->
+	<!-- Aviso "Anotação apagada · Desfazer" (o desfazer.js preenche; fica até tocar, fechar ou mudar de tela); a primeira linha é só para os leitores de tela -->
+	<div id="desfazer" class="desfazer-lugar desfazer-solto">
+		<p id="desfazer-fala" class="desfazer-fala" role="status"></p>
+		<div id="desfazer-caixa" class="desfazer" hidden>
+			<p id="desfazer-texto" class="desfazer-texto" aria-hidden="true"></p>
+			<button id="botao-desfazer" class="desfazer-botao" type="button" aria-describedby="desfazer-texto">Desfazer</button>
+			<button id="fechar-desfazer" class="botao-icone" type="button" aria-label="Fechar aviso">
+				<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
+		</div>
+	</div>
+
+	<!-- Menu de opções: janelinha embaixo do botão de três pontos (o navegador cuida do foco e fecha com Esc e com o voltar do Android) -->
+	<dialog id="menu-opcoes" class="menu" aria-label="Mais opções">
+		<div class="menu-conteudo">
+			<!-- Renomear e apagar o lugar mostrado (a galáxia ou o sistema; no Universo somem): o navegacao.js troca o texto e o edicao.js abre a janelinha certa -->
+			<button id="menu-renomear" class="menu-item" type="button" hidden>Renomear</button>
+			<button id="menu-apagar" class="menu-item menu-perigo" type="button" hidden>Apagar…</button>
+			<div id="menu-divisor-nivel" class="menu-divisor" role="presentation" hidden></div>
+			<!-- Chave que liga e desliga as animações: o zoom entre as telas e os planetas e galáxias girando (o estado é preenchido pelo JS) -->
+			<button id="botao-animacoes" class="menu-item" type="button" role="switch" aria-checked="false">
+				<span class="menu-rotulo">Animações<span id="estado-animacoes" class="menu-estado" aria-hidden="true"></span></span>
+				<span class="chave" aria-hidden="true"></span>
+			</button>
+			<div class="menu-divisor" role="presentation"></div>
+			<!-- Página de backup: exportar as anotações num arquivo, importar de outro aparelho e ver o espaço usado -->
+			<a class="menu-item" href="backup.html">Backup e espaço</a>
+		</div>
+	</dialog>
+
+	<!-- Janelinha do nome: criar uma galáxia ou um sistema, ou renomear o lugar mostrado (o edicao.js troca os textos; o navegador cuida do foco e fecha com Esc e com o voltar do Android) -->
+	<dialog id="janela-nome" class="janela janela-com-campo" aria-labelledby="janela-nome-titulo">
+		<!-- novalidate: quem confere o nome é o JS, com a mensagem logo abaixo do campo -->
+		<form id="form-nome" class="janela-conteudo" novalidate>
+			<h2 id="janela-nome-titulo" class="janela-titulo">Nova galáxia</h2>
+			<label class="campo-rotulo" for="campo-nome">Nome</label>
+			<!-- enterkeyhint: a tecla Enter do teclado do celular diz "Concluído" e envia o formulário -->
+			<input id="campo-nome" class="campo" name="nome" type="text" autocomplete="off" enterkeyhint="done" aria-describedby="erro-nome dica-nome">
+			<!-- Problema com o nome (os leitores de tela leem quando aparece) -->
+			<p id="erro-nome" class="campo-erro" role="alert" hidden></p>
+			<!-- Exemplo do que pode ser um nome (só ao criar) -->
+			<p id="dica-nome" class="campo-dica"></p>
+			<div class="janela-botoes">
+				<button id="cancelar-nome" class="botao-secundario" type="button">Cancelar</button>
+				<button id="confirmar-nome" class="botao-principal" type="submit">Criar</button>
+			</div>
+		</form>
+	</dialog>
+
+	<!-- Janelinha de confirmação para apagar a galáxia ou o sistema mostrado (diz o que vai junto) -->
+	<dialog id="janela-apagar" class="janela" aria-labelledby="janela-apagar-titulo" aria-describedby="janela-apagar-texto">
+		<div class="janela-conteudo">
+			<h2 id="janela-apagar-titulo" class="janela-titulo">Apagar esta galáxia?</h2>
+			<p id="janela-apagar-texto" class="janela-texto"></p>
+			<!-- Problema ao apagar (os leitores de tela leem quando aparece) -->
+			<p id="erro-apagar" class="campo-erro" role="alert" hidden></p>
+			<div class="janela-botoes">
+				<!-- Cancelar já começa com o foco, para um Enter sem querer não apagar nada -->
+				<button id="cancelar-apagar" class="botao-secundario" type="button" autofocus>Cancelar</button>
+				<button id="confirmar-apagar" class="botao-perigo" type="button">Apagar</button>
+			</div>
+		</div>
+	</dialog>
+
+	<!-- Lista em níveis (preenchida pelo lista.js): no celular é o jeito padrão de navegar; em telas largas fica numa coluna ao lado do mapa -->
+	<nav id="lista" class="lista" aria-label="Galáxias, sistemas e anotações"></nav>
+
+	<!-- Palco: caixa que cabe inteira na janela (16:10 com a tela deitada, 10:16 em pé; o espiral.js acerta o viewBox dos três mapas) e guarda as duas telas, uma sobre a outra (role="main" diz aos leitores de tela que esta é a parte principal da página) -->
 	<div id="palco" role="main">
 		<!-- Tela do Universo: o panorama com todas as galáxias -->
 		<div id="cena-universo" class="cena">
@@ -124,8 +215,12 @@
 	<script src="js/util.js"></script>
 	<!-- Desenha um céu: nuvens de poeira cósmica e estrelas da janela inteira -->
 	<script src="js/ceu.js"></script>
-	<!-- Funções dos cartões de vidro (nome por cima do mapa) usadas pelos três níveis -->
+	<!-- Funções dos cartões (nome por cima do mapa) usadas pelos três níveis -->
 	<script src="js/cartoes.js"></script>
+	<!-- Aviso "Desfazer" depois de apagar -->
+	<script src="js/desfazer.js"></script>
+	<!-- Lista em níveis e a escolha entre Lista e Mapa (vem antes dos desenhos do mapa, que perguntam se o mapa está à vista) -->
+	<script src="js/lista.js"></script>
 	<!-- Parâmetros, geometria e miniatura das galáxias em espiral -->
 	<script src="js/espiral.js"></script>
 	<!-- Desenha a galáxia grande a partir de campos de luz e poeira -->
@@ -156,6 +251,8 @@
 	<script src="js/giro-galaxias.js"></script>
 	<!-- Controla a tela mostrada, o botão voltar do navegador e o botão de zoom -->
 	<script src="js/navegacao.js"></script>
+	<!-- Criar, renomear e apagar no próprio lugar: os botões "+ Nova…" da lista, as janelinhas e o menu ⋮ -->
+	<script src="js/edicao.js"></script>
 	<!-- Guarda o app neste aparelho para abrir sem internet (service worker) -->
 	<script src="js/offline.js"></script>
 </body>

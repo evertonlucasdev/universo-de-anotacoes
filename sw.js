@@ -8,7 +8,7 @@
 
 /* ---------- Constantes ---------- */
 const PREFIXO_DO_CACHE = "anotaverso-app-";										// Começo do nome das gavetas deste app no Cache Storage (no github.io o endereço é dividido com os outros projetos)
-const CACHE_DO_APP = PREFIXO_DO_CACHE + "v1";									// Gaveta com os arquivos do app (trocar o número joga fora todas as cópias e baixa tudo de novo)
+const CACHE_DO_APP = PREFIXO_DO_CACHE + "v4";									// Gaveta com os arquivos do app (trocar o número joga fora todas as cópias e baixa tudo de novo)
 const PASTA_DO_APP = new URL("./", self.location.href).pathname;				// Pasta onde o app está (no GitHub Pages, "/nome-do-repositorio/")
 const ESPERA_PARA_ATUALIZAR = 3000;												// Espera, depois de abrir uma página, antes de procurar a versão nova (a página termina de carregar com os arquivos que já tinha)
 const INTERVALO_ENTRE_ATUALIZACOES = 60 * 1000;									// Depois de uma procura que deu certo, a próxima só depois de 1 minuto (navegar entre as telas não repete a procura a cada clique)
@@ -16,7 +16,7 @@ const ARQUIVOS_DO_APP = [														// Tudo o que o app precisa para abrir se
 	"./",																		// A pasta (no GitHub Pages, abre o index.html)
 	"index.html",																// Universo, galáxias e sistemas
 	"anotacao.html",															// Anotação
-	"cadastro.html",															// Cadastro
+	"cadastro.html",															// Endereço antigo do Cadastro: só leva ao Universo
 	"backup.html",																// Backup
 	"galaxia.html",																// Página antiga (leva para o index.html)
 	"manifest.webmanifest",														// Dados do app instalado
@@ -25,18 +25,17 @@ const ARQUIVOS_DO_APP = [														// Tudo o que o app precisa para abrir se
 	"icones/icone-192.png",														// Ícone pequeno
 	"icones/icone-512.png",														// Ícone grande
 	"icones/icone-maskable-512.png",											// Ícone do Android (recortável)
+	"css/base.css",																// Base visual: cores, barra do topo e menu
 	"css/app.css",																// Estilos do Universo
-	"css/anotacao.css",															// Estilos da anotação (e base do backup)
-	"css/arvore.css",															// Barra lateral da anotação
+	"css/anotacao.css",															// Estilos da anotação
+	"css/arvore.css",															// Pastas e notas da anotação (painel e barra lateral)
 	"css/anexos.css",															// Imagens e PDFs anexados
 	"css/backup.css",															// Página de backup
-	"css/style.css",															// Página de cadastro
 	"js/offline.js",															// Liga este service worker
 	"js/dados.js",																// Dados (todas as páginas)
 	"js/util.js",																// Funções comuns
 	"js/ceu.js",																// Céu estrelado
 	"js/fundo-cadastro.js",														// Fundo das páginas internas
-	"js/ui.js",																	// Cadastro
 	"js/markdown.js",															// Anotação formatada
 	"js/arquivos.js",															// Arquivos anexados
 	"js/anexos.js",																// Anexos na anotação
@@ -45,6 +44,8 @@ const ARQUIVOS_DO_APP = [														// Tudo o que o app precisa para abrir se
 	"js/zip.js",																// Backup completo
 	"js/backup.js",																// Página de backup
 	"js/cartoes.js",															// Universo: cartões
+	"js/desfazer.js",															// Aviso "Desfazer" depois de apagar
+	"js/lista.js",																// Lista em níveis e a escolha entre Lista e Mapa
 	"js/espiral.js",															// Universo: galáxias espirais
 	"js/galaxia-grande.js",														// Universo: galáxia grande
 	"js/universo.js",															// Universo
@@ -59,7 +60,8 @@ const ARQUIVOS_DO_APP = [														// Tudo o que o app precisa para abrir se
 	"js/nevoa.js",																// Névoa
 	"js/transicao.js",															// Transição entre as telas
 	"js/giro-galaxias.js",														// Giro das galáxias
-	"js/navegacao.js"															// Navegação entre as telas
+	"js/navegacao.js",															// Navegação entre as telas
+	"js/edicao.js"																// Criar, renomear e apagar no próprio lugar
 ];
 
 /* ---------- Estado ---------- */

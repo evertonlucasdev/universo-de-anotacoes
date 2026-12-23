@@ -599,3 +599,117 @@ function deletarArquivo(arquivoId) {
 
 	return true;														// Deu certo
 }
+
+/* ---------- Apagar com "Desfazer" ---------- */
+// Antes de apagar uma anotação, uma nota, uma pasta ou um arquivo, uma cópia do que vai embora é guardada (quem guarda e mostra o aviso "Desfazer" é o desfazer.js); desfazer é devolver a cópia aos dados
+// O conteúdo dos arquivos (no IndexedDB) continua lá enquanto o aviso está à mostra: os ids deles ficam "em espera" numa gaveta à parte, que a faxina do arquivos.js respeita (até em outra aba)
+const CHAVE_ARQUIVOS_EM_ESPERA = "anotaverso-arquivos-em-espera";	// Nome da gaveta no localStorage: { id do arquivo: quando ele foi apagado }
+const VALIDADE_DA_ESPERA = 24 * 60 * 60 * 1000;	// Depois de 1 dia a espera deixa de valer (a aba do aviso pode ter sido fechada sem avisar)
+
+// Função que copia tudo o que vai embora ao apagar um item ("tipo" é "planeta", "nota", "pasta" ou "arquivo"): devolve uma lista de { lista, posicao, item }, em que lista é o nome da lista dos dados ("notas", por exemplo) e posicao, o lugar do item nela; lista vazia se o item não existe
+function copiarAntesDeApagar(tipo, id) {
+	const dados = carregar();											// Tudo o que está salvo
+	const pastas = tipo === "pasta" ? idsDaPastaEDescendentes(dados, id) : new Set();	// A pasta e as pastas de dentro dela (só ao apagar uma pasta)
+	const doPlaneta = item => tipo === "planeta" && item.planetaId === id;	// Está dentro do planeta que vai embora?
+	const vaiEmbora = {													// Para cada lista dos dados, quem vai embora
+		planetas: p => tipo === "planeta" && p.id === id,				// O próprio planeta
+		pastas: p => doPlaneta(p) || pastas.has(p.id),					// As pastas do planeta, ou a pasta e as de dentro dela
+		notas: n => doPlaneta(n) || pastas.has(n.pastaId) || (tipo === "nota" && n.id === id),	// As notas do planeta ou das pastas, ou a própria nota
+		arquivos: a => doPlaneta(a) || pastas.has(a.pastaId) || (tipo === "arquivo" && a.id === id)	// Os arquivos do planeta ou das pastas, ou o próprio arquivo
+	};
+	const copia = [];													// O que vai embora
+	Object.keys(vaiEmbora).forEach(function (lista) {					// Para cada lista
+		dados[lista].forEach(function (item, posicao) {					// Para cada item dela
+			if (vaiEmbora[lista](item)) copia.push({ lista, posicao, item });	// Vai embora: entra na cópia, com o lugar onde estava
+		});
+	});
+	return copia;														// Cópia pronta
+}
+
+// Função que apaga um item pelo tipo ("planeta", "nota", "pasta" ou "arquivo"), com tudo o que há dentro dele
+function apagarItem(tipo, id) {
+	const funcoes = { planeta: deletarPlaneta, nota: deletarNota, pasta: deletarPasta, arquivo: deletarArquivo };	// A função de cada tipo
+	return funcoes[tipo](id);											// Apaga e grava
+}
+
+// Função que devolve aos dados a cópia feita pelo copiarAntesDeApagar, cada item no lugar onde estava, salvando no localStorage; devolve false (sem mudar nada) se o lugar onde ela ficava não existe mais (o sistema ou a anotação foram apagados em outra aba)
+function devolverApagado(copia) {
+	const dados = carregar();											// Tudo o que está salvo agora
+	const planeta = copia.find(c => c.lista === "planetas");			// O planeta da cópia (ou undefined, se foi apagado só algo de dentro dele)
+	const temLugar = planeta ? dados.sistemas.some(s => s.id === planeta.item.sistemaId) : copia.every(c => dados.planetas.some(p => p.id === c.item.planetaId));	// O sistema do planeta, ou o planeta dos itens, ainda existe?
+	if (copia.length === 0 || !temLugar) return false;					// Não há para onde voltar
+	copia.forEach(function (c) {										// Para cada item (os de uma mesma lista vêm em ordem de posição)
+		if (dados[c.lista].some(x => x.id === c.item.id)) return;		// Já voltou de outro jeito (por um backup importado em outra aba, por exemplo): não repete
+		dados[c.lista].splice(Math.min(c.posicao, dados[c.lista].length), 0, c.item);	// Volta para o lugar onde estava
+	});
+	numerarVagas(dados);												// Se outro planeta ocupou a vaga dele enquanto isso, cada um fica com a sua
+	repararPastasENotas(dados);											// Se a pasta onde ele ficava foi apagada enquanto isso, ele volta para dentro do planeta
+	salvar(dados);														// Grava tudo de uma vez
+
+	return true;														// Deu certo
+}
+
+// Função que lê os arquivos em espera ({ id: quando }), sem os que passaram da validade
+function lerArquivosEmEspera() {
+	// O texto salvo pode estar quebrado ou o localStorage pode estar bloqueado
+	try {
+		const salvos = Object.entries(JSON.parse(localStorage.getItem(CHAVE_ARQUIVOS_EM_ESPERA) || "{}") || {});	// Pares [id, quando]
+		return Object.fromEntries(salvos.filter(par => Math.abs(Date.now() - par[1]) < VALIDADE_DA_ESPERA));	// Só os que ainda valem
+	} catch (erro) {
+		return {};														// Não deu para ler: nenhum em espera
+	}
+}
+
+// Função que grava a lista de arquivos em espera (sem nenhum, a gaveta some)
+function gravarArquivosEmEspera(espera) {
+	if (Object.keys(espera).length === 0) localStorage.removeItem(CHAVE_ARQUIVOS_EM_ESPERA);	// Nenhum: joga a gaveta fora
+	else localStorage.setItem(CHAVE_ARQUIVOS_EM_ESPERA, JSON.stringify(espera));	// Grava
+}
+
+// Função que põe arquivos em espera: o conteúdo deles não é apagado enquanto dá para desfazer (lança erro se o localStorage recusar a gravação)
+function porArquivosEmEspera(ids) {
+	if (ids.length === 0) return;										// Nada a fazer
+	const espera = lerArquivosEmEspera();								// Os que já estão
+	ids.forEach(id => { espera[id] = Date.now(); });					// Entram os novos, com a hora de agora
+	gravarArquivosEmEspera(espera);										// Grava
+}
+
+// Função que tira arquivos da espera (o aviso fechou ou tudo foi desfeito); nunca lança erro
+function tirarArquivosDaEspera(ids) {
+	if (ids.length === 0) return;										// Nada a fazer
+	const espera = lerArquivosEmEspera();								// Os que estão
+	ids.forEach(id => { delete espera[id]; });							// Saem
+	// O localStorage pode recusar a gravação
+	try {
+		gravarArquivosEmEspera(espera);									// Grava
+	} catch (erro) {
+		// Nada a fazer: a espera acaba sozinha quando passa da validade
+	}
+}
+
+/* ---------- Anotações abertas por último (Recentes) ---------- */
+// A lista fica só neste aparelho, numa gaveta separada: não entra no backup e não faz a tela do Universo se recarregar
+const CHAVE_RECENTES = "anotaverso-recentes";	// Nome da gaveta no localStorage
+const MAXIMO_DE_RECENTES = 10;					// Quantas anotações a lista guarda
+
+// Função que devolve os ids das anotações abertas por último, da mais recente para a mais antiga (lista vazia se não houver ou se estiver ilegível)
+function lerRecentes() {
+	// O armazenamento pode estar bloqueado ou o texto pode estar estragado, por isso o try
+	try {
+		const lista = JSON.parse(localStorage.getItem(CHAVE_RECENTES) || "[]");	// Lê a lista guardada
+		return Array.isArray(lista) ? lista.filter(id => typeof id === "string") : [];	// Só os ids em texto
+	} catch (erro) {
+		return [];														// Sem lista legível: nenhuma recente
+	}
+}
+
+// Função que põe a anotação recebida no começo da lista de recentes (sem repetir e sem passar do máximo)
+function lembrarRecente(planetaId) {
+	const lista = [planetaId].concat(lerRecentes().filter(id => id !== planetaId)).slice(0, MAXIMO_DE_RECENTES);	// Ela primeiro, depois as outras
+	// O armazenamento pode recusar a gravação (cheio ou bloqueado): a lista de recentes não é essencial, então o erro é ignorado
+	try {
+		localStorage.setItem(CHAVE_RECENTES, JSON.stringify(lista));	// Guarda a lista
+	} catch (erro) {
+		// Sem gravar: a lista fica como estava
+	}
+}
